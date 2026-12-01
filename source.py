@@ -319,6 +319,11 @@ class Database(object):
                 if closing:
                     return
         finally:
+            if self.conn is not None:
+                try:
+                    self._close()
+                except sqlite3.Error:
+                    xbmc.log('[script.tvguide.fullscreen] Database close failed', xbmc.LOGERROR)
             with self._databaseRequestLock:
                 self._databaseClosing = True
                 while True:
@@ -392,14 +397,15 @@ class Database(object):
         self._enqueueDatabaseRequest(self._close, callback)
 
     def _close(self):
+        connection, self.conn = self.conn, None
+        if connection is None:
+            return
         try:
-            # rollback any non-commit'ed changes to avoid database lock
-            if self.conn:
-                self.conn.rollback()
+            connection.rollback()
         except sqlite3.OperationalError:
-            pass  # no transaction is active
-        if self.conn:
-            self.conn.close()
+            pass
+        finally:
+            connection.close()
 
     def _wasSettingsChanged(self, addon):
         #gType = GuideTypes()

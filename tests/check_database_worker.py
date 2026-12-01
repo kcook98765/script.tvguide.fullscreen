@@ -2,6 +2,7 @@
 from concurrent.futures import Future
 from queue import Empty, Queue
 import sqlite3
+from tempfile import TemporaryDirectory
 import threading
 from types import SimpleNamespace
 import unittest
@@ -20,15 +21,21 @@ class DatabaseWorker(unittest.TestCase):
         # The harness supplies the production exception's semantics without Kodi.
         worker_type = extract('source.py', 'Database', environment,
                               {'eventLoop', '_enqueueDatabaseRequest', '_invokeAndBlockForResult',
-                               'initialize', 'close'})
+                               'initialize', 'close', '_close'})
         self.db = worker_type()
         self.db._databaseRequests = Queue()
         self.db._databaseRequestLock = threading.Lock()
         self.db._databaseClosing = False
         self.db._initialize = Mock(return_value=True)
-        self.db._close = Mock()
         self.db.conn = Mock()
-        self.worker = threading.Thread(target=self.db.eventLoop, daemon=True)
+
+        def run_worker():
+            try:
+                self.db.eventLoop()
+            except SystemExit:
+                pass  # Simulate Kodi terminating the worker during a write.
+
+        self.worker = threading.Thread(target=run_worker, daemon=True)
         self.worker.start()
         self.addCleanup(self.stop_worker)
 
@@ -89,6 +96,29 @@ class DatabaseWorker(unittest.TestCase):
         self.db._initialize = unable_to_initialize
         self.db.initialize(result.set_result)
         self.assertIs(result.result(2), False)
+
+    def test_terminating_worker_rolls_back_and_releases_database(self):
+        with TemporaryDirectory() as directory:
+            database = directory + '/test.db'
+            with sqlite3.connect(database) as connection:
+                connection.execute('CREATE TABLE entries (name TEXT)')
+                connection.execute('INSERT INTO entries VALUES (?)', ['retained'])
+
+            def terminate_during_write():
+                self.db.conn = sqlite3.connect(database)
+                self.db.conn.execute('DELETE FROM entries')
+                raise SystemExit()
+
+            with self.assertRaises(self.error):
+                self.invoke(terminate_during_write).result(2)
+            self.worker.join(2)
+            self.assertFalse(self.worker.is_alive())
+            self.assertIsNone(self.db.conn)
+            with sqlite3.connect(database, timeout=0) as verifier:
+                self.assertEqual(verifier.execute('SELECT name FROM entries').fetchall(), [('retained',)])
+                verifier.execute('INSERT INTO entries VALUES (?)', ['recovered'])
+            verifier.close()
+            connection.close()
 
 
 if __name__ == '__main__':
