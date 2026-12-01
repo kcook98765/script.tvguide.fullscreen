@@ -1745,13 +1745,16 @@ class TVGuide(xbmcgui.WindowXML):
         else:
             title = searches[action-2]
         search = d.input("Program Search",title)
-        if not search:
+        if not search or not search.strip():
             return
         searches = list(set([search] + searches))
         f = xbmcvfs.File(file_name,"wb")
         f.write('\n'.join(searches))
         f.close()
         programList = self.database.programSearch(search)
+        if programList is None:
+            d.ok('Program Search', 'The guide could not search its database. Please try again.')
+            return
         title = "Program Search"
         d = ProgramListDialog(title, programList, ADDON.getSetting('listing.sort.time') == 'true')
         d.doModal()
@@ -1879,35 +1882,40 @@ class TVGuide(xbmcgui.WindowXML):
                     self.playOrChoose(program,True)
 
     def channelSearch(self):
-        d = xbmcgui.Dialog()
-        search = d.input("Channel Search")
-        if not search:
+        dialog = xbmcgui.Dialog()
+        search = dialog.input("Channel Search")
+        if not search or not search.strip():
             return
-        programList = self.database.channelSearch(search)
-        title = "Channel Search"
-        d = ProgramListDialog(title, programList, ADDON.getSetting('listing.sort.time') == 'true')
-        d.doModal()
-        index = d.index
-        action = d.action
-        if action == ACTION_RIGHT:
-            self.showNext()
-        elif action == ACTION_LEFT:
-            if 0 <= index < len(programList):
-                self.showListing(programList[index].channel)
-        elif action == KEY_CONTEXT_MENU:
-            if index > -1:
-                self._showContextMenu(programList[index])
-        else:
-            if index > -1:
-                program = programList[index]
-                now = datetime.datetime.now()
-                start = program.startDate
-                end = program.endDate
-                ask = ADDON.getSetting('catchup.dialog')
-                if (ask == "3") or (ask=="2" and end < now) or (ask=="1" and start < now):
-                    self.play_catchup(program)
+        try:
+            program_list = self.database.channelSearch(search)
+        except src.DatabaseOperationError:
+            dialog.ok('Channel Search', 'The guide could not search its database. Please try again.')
+            return
+
+        results = ProgramListDialog('Channel Search', program_list, ADDON.getSetting('listing.sort.time') == 'true')
+        results.doModal()
+        index, action = results.index, results.action
+        try:
+            if action == ACTION_RIGHT:
+                self.showNext()
+            elif 0 <= index < len(program_list):
+                program = program_list[index]
+                if action == ACTION_LEFT:
+                    self.showListing(program.channel)
+                elif action == KEY_CONTEXT_MENU:
+                    self._showContextMenu(program)
                 else:
-                    self.playOrChoose(program,True)
+                    now = datetime.datetime.now()
+                    ask = ADDON.getSetting('catchup.dialog')
+                    if ask == '3' or (ask == '2' and program.endDate < now) or (ask == '1' and program.startDate < now):
+                        self.play_catchup(program)
+                    else:
+                        self.playOrChoose(program, True)
+        except Exception as error:
+            # This boundary covers unavailable providers and rejected player
+            # requests as well as database failures during selection.
+            xbmc.log('[script.tvguide.fullscreen] Channel selection failed (%s)' % type(error).__name__, xbmc.LOGERROR)
+            dialog.ok('Channel Search', 'Could not open the selected channel. Check its stream mapping.')
 
     def showReminders(self):
         programList = self.database.getNotifications()
@@ -3447,6 +3455,14 @@ class TVGuide(xbmcgui.WindowXML):
 
         try:
             self.channelIdx, channels, programs = self.database.getEPGView(channelStart, startTime, self.onSourceProgressUpdate, clearExistingProgramList=False, category=self.category)
+        except src.DatabaseOperationError:
+            self.redrawingEPG = False
+            self._hideControl(self.C_MAIN_LOADING)
+            focused = self._findControlAt(self.focusPoint)
+            if focused is not None:
+                self.setFocus(focused)
+            xbmcgui.Dialog().ok('TV Guide Fullscreen', 'Could not load guide data. Please try again.')
+            return
         except src.SourceException:
             self.onEPGLoadError()
             return

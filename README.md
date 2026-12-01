@@ -186,3 +186,18 @@ See the [changelog](changelog.txt) and [release history](docs/release-history.md
 
 Historical downloads, preparation, technical detail and screenshot provenance have
 moved to [release history](docs/release-history.md); installation is [above](#installation).
+
+### Channel search
+
+Channel search uses case-insensitive literal text. Space-separated terms match
+in order, so `travel + escape` keeps the plus sign and `weather channel` finds a
+name containing both terms. Use Stream Setup if a matching channel has no
+usable mapping.
+
+### Programme title matching
+
+Title search compares programme titles and subtitles without requiring the same
+Unicode composition, sentence case, apostrophe style or spacing. The original
+programme and episode text stays in the guide. The selected source, category,
+channel visibility and listing time window still determine which programmes can
+appear. Synopsis text is searched when the existing synopsis option is enabled.
