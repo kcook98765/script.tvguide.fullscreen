@@ -27,7 +27,7 @@
 
 import os
 import hashlib
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 import threading
 import datetime
 from dateutil import tz
@@ -766,7 +766,7 @@ class Database(object):
             rows = cursor.execute('SELECT rowid, start_date, end_date FROM programs '
                                   'WHERE source=? AND channel=? ORDER BY start_date, end_date DESC',
                                   [source, channel]).fetchall()
-            schedule = []
+            schedule: List[sqlite3.Row] = []
             for row in rows:
                 rowid, start, stop = row
                 if start is None or stop is None or stop <= start:
