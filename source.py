@@ -103,7 +103,7 @@ class Database(object):
 
     def __init__(self,force=False):
         self.conn = None
-        self._databaseRequests = Queue()
+        self._databaseRequests: Queue = Queue()
         self._databaseRequestLock = threading.Lock()
         self._databaseClosing = False
 
@@ -330,7 +330,7 @@ class Database(object):
                         response.set_exception(DatabaseOperationError('The guide database worker stopped'))
 
     def _invokeAndBlockForResult(self, method, *args):
-        response = Future()
+        response: Future = Future()
         self._enqueueDatabaseRequest(method, None, *args, response=response)
         try:
             return response.result()
