@@ -59,6 +59,17 @@ class MouseHelp(unittest.TestCase):
             if skin != 'Dark':
                 self.assertIn('Control.IsVisible(4015)', cue.findtext('visible'))
 
+    def test_catbar_question_mark_has_its_own_space_between_grid_and_actions(self):
+        path = ROOT / 'resources/skins/CatBar/720p/script-tvguide-main.xml'
+        layout = ET.parse(path)
+        question = layout.find('.//control[@id="4324"]')
+        page_down = layout.find('.//control[@id="44304"]')
+        earlier = layout.find('.//control[@id="44302"]')
+        self.assertGreaterEqual(int(question.findtext('posy')),
+                                int(page_down.findtext('posy')) + int(page_down.findtext('height')))
+        self.assertLessEqual(int(question.findtext('posx')) + int(question.findtext('width')),
+                             int(earlier.findtext('posx')))
+
     def test_question_mark_updates_setting_and_control_without_reopening(self):
         settings = {'help.invisiblebuttons': 'false'}
         visible = []

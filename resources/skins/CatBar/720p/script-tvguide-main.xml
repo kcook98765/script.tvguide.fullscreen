@@ -2129,7 +2129,7 @@
                 </control>
                 <control type="button" id="4324">
                     <description>Show or hide mouse help</description>
-                    <posx>384</posx><posy>28r</posy><width>36</width><height>28</height>
+                    <posx>384</posx><posy>510</posy><width>36</width><height>28</height>
                     <label>?</label><font>font13</font><align>center</align><aligny>center</aligny>
                     <textcolor>yellow</textcolor><focusedcolor>yellow</focusedcolor>
                     <texturenofocus colordiffuse="6600A000">tvg-progress-mid.png</texturenofocus>

@@ -1226,7 +1226,7 @@
                     <visible>Control.IsVisible(4323) + Control.IsVisible(4303)</visible>
                     <control type="image"><width>60</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4303)</visible></control>
                     <control type="image"><width>60</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4303)</visible></control>
-                    <control type="label"><width>60</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Page Up</label></control>
+                    <control type="label"><width>60</width><height>30</height><font>font10</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Pg Up</label></control>
                 </control>
 				<control type="button" id="4304">
                     <description>Navigate down</description>
@@ -1249,7 +1249,7 @@
 				    <visible>Control.IsVisible(4323) + Control.IsVisible(4304)</visible>
 				    <control type="image"><width>60</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4304)</visible></control>
 				    <control type="image"><width>60</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4304)</visible></control>
-				    <control type="label"><width>60</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Page Down</label></control>
+				    <control type="label"><width>60</width><height>30</height><font>font10</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Pg Dn</label></control>
 				</control>
 				<control type="button" id="4302">
                     <description>Navigate left</description>
