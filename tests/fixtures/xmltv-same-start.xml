@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<tv>
+  <channel id="xmltv">
+    <display-name>Synthetic XMLTV</display-name>
+  </channel>
+  <programme channel="xmltv" start="20261120120000 +0000" stop="20261120122500 +0000">
+    <title>Duplicate range</title>
+  </programme>
+  <programme channel="xmltv" start="20261120124000 +0000" stop="20261120130000 +0000">
+    <title>Out of input order</title>
+  </programme>
+  <programme channel="xmltv" start="20261120120000 +0000" stop="20261120124500 +0000">
+    <title>Long overlap</title>
+  </programme>
+  <programme channel="xmltv" start="20261120120000 +0000" stop="20261120123500 +0000">
+    <title>Middle overlap</title>
+  </programme>
+  <programme channel="xmltv" start="20261120120000 +0000" stop="20261120122500 +0000">
+    <title>Duplicate range final</title>
+  </programme>
+  <programme channel="xmltv" start="20261120130000 +0000" stop="20261120130000 +0000">
+    <title>Bad zero</title>
+  </programme>
+  <programme channel="xmltv" start="20261120132000 +0000" stop="20261120131000 +0000">
+    <title>Bad negative</title>
+  </programme>
+  <programme channel="xmltv" start="20261120132000 +0000" stop="20261120134000 +0000">
+    <title>After gap</title>
+  </programme>
+</tv>

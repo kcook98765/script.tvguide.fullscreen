@@ -153,7 +153,9 @@ class QuickGuide(unittest.TestCase):
     def test_up_wrap_uses_actual_db_final_page_for_arrow_page_and_wheel(self):
         dbcls = extract('source.py', 'Database', {'_getQuickEPGView'}, {'datetime': datetime})
         db = dbcls()
-        db._updateChannelAndProgramListCaches = lambda *a: None
+        def update_cache(_date, _progress, _clear_existing, *, retry_failed):
+            self.assertFalse(retry_failed)
+        db._updateChannelAndProgramListCaches = update_cache
         db._getProgramList = lambda *a: []
         for total in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9):
             for mode in ('arrow', 'page', 'wheel', 'scroll'):

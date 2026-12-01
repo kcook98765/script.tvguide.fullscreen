@@ -27,7 +27,7 @@
 
 import os
 import hashlib
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 import threading
 from concurrent.futures import Future
 from queue import Empty, Queue
@@ -112,6 +112,7 @@ class Database(object):
 
         self.updateInProgress = False
         self.updateFailed = False
+        self._busyXMLTVImport: Tuple[Optional[str], float] = (None, 0)
         self.settingsChanged = None
         self.alreadyTriedUnlinking = False
         self.channelList = list()
@@ -492,7 +493,7 @@ class Database(object):
         self._enqueueDatabaseRequest(self._updateChannelAndProgramListCaches, callback, date, progress_callback,
                                      clearExistingProgramList)
 
-    def _updateChannelAndProgramListCaches(self, date, progress_callback, clearExistingProgramList):
+    def _updateChannelAndProgramListCaches(self, date, progress_callback, clearExistingProgramList, retry_failed=True):
         if self.source.KEY == 'xmltv' and not self.source.needReset and not self._isCacheExpired(date):
             return  # Navigation needs only stats/DB reads, not a writer lock.
         # All current importers coordinate with XMLTV producers. Non-XMLTV
@@ -502,11 +503,13 @@ class Database(object):
         except sqlite3.OperationalError:
             return  # An active foreground/service fetch or import will finish first.
         try:
-            return self._updateChannelAndProgramListCachesLocked(date, progress_callback, clearExistingProgramList)
+            return self._updateChannelAndProgramListCachesLocked(date, progress_callback, clearExistingProgramList,
+                                                                retry_failed)
         finally:
             lock.close()
 
-    def _updateChannelAndProgramListCachesLocked(self, date, progress_callback, clearExistingProgramList):
+    def _updateChannelAndProgramListCachesLocked(self, date, progress_callback, clearExistingProgramList,
+                                                  retry_failed=True):
         assert self.conn is not None  # This DB-thread import requires initialize().
         # todo workaround service.py 'forgets' the adapter and convert set in _initialize.. wtf?!
         sqlite3.register_adapter(datetime.datetime, self.adapt_datetime)
@@ -534,6 +537,15 @@ class Database(object):
         if not preserve:
             lock_file = xbmcvfs.File(lock,'wb')
             lock_file.close()
+        cache_key = None
+        if preserve:
+            cache_key = self.source.getCacheKey()
+            if not retry_failed:
+                if cache_key == getattr(self, '_failedXMLTVImport', None):
+                    return  # The unchanged cache already failed in this guide session.
+                busy_cache, retry_at = getattr(self, '_busyXMLTVImport', (None, 0))
+                if cache_key == busy_cache and time.monotonic() < retry_at:
+                    return
         self.updateInProgress = True
         self.updateFailed = False
         dateStr = date.strftime('%Y-%m-%d')
@@ -541,7 +553,8 @@ class Database(object):
         settings_changed = self.settingsChanged
         try:
             if preserve:
-                cache_key = self.source.getCacheKey()
+                self._retainedXMLTV = c.execute('SELECT 1 FROM programs WHERE source=? LIMIT 1',
+                                               [self.source.KEY]).fetchone() is not None
                 self.conn.execute('BEGIN IMMEDIATE')
             initial_order: Optional[Dict[str, int]] = None
             if preserve:
@@ -562,16 +575,23 @@ class Database(object):
             else:
                 ch_list = self._getChannelList(onlyVisible=True)
 
-            if self.settingsChanged:
-                if not preserve and ADDON.getSetting('xmltv.keep.channels') == "false":
+            if self.settingsChanged and not preserve:
+                if ADDON.getSetting('xmltv.keep.channels') == "false":
                     c.execute('DELETE FROM channels WHERE source=?', [self.source.KEY])
                 c.execute('DELETE FROM programs WHERE source=?', [self.source.KEY])
                 c.execute("DELETE FROM updates WHERE source=?", [self.source.KEY])
             self.settingsChanged = False  # only want to update once due to changed settings
 
-            if clearExistingProgramList:
-                c.execute("DELETE FROM updates WHERE source=?",
-                          [self.source.KEY])  # cascades and deletes associated programs records
+            # XMLTV supplies the complete schedule, even when a guide redraw
+            # requested a single day. Replace only this source's old generation.
+            if preserve:
+                c.execute('DELETE FROM programs WHERE source=?', [self.source.KEY])
+                # Older writes may have attached a programme from another
+                # source to an XMLTV update. Never cascade into that source.
+                c.execute('DELETE FROM updates WHERE source=? AND NOT EXISTS '
+                          '(SELECT 1 FROM programs WHERE updates_id=updates.id)', [self.source.KEY])
+            elif clearExistingProgramList:
+                c.execute('DELETE FROM updates WHERE source=?', [self.source.KEY])
             else:
                 c.execute("DELETE FROM updates WHERE source=? AND date=?",
                           [self.source.KEY, dateStr])  # cascades and deletes associated programs records
@@ -666,68 +686,45 @@ class Database(object):
                 if preserve:
                     raise ValueError('XMLTV import has no usable programmes')
 
-            scope = ' AND source=?' if preserve else ''
-            scope_args = [self.source.KEY] if preserve else []
-            channel_query = 'SELECT DISTINCT channel FROM programs WHERE 1=1' + scope
-            programs_query = 'SELECT channel,start_date,end_date FROM programs WHERE channel=?' + scope
-            channels = c.execute(channel_query, scope_args).fetchall()
-            for channel in channels:
-                if not channel[0]:
-                    continue
-                programs = c.execute(programs_query, [channel[0]] + scope_args).fetchall()
-                for i,program in enumerate(programs[:-1]):
-                    if program[2] > programs[i+1][1]:
-                        try:
-                            if preserve:
-                                c.execute('UPDATE programs SET end_date=? WHERE channel=? AND start_date=? AND end_date=? AND source=?', [programs[i+1][1], program[0], program[1], program[2], self.source.KEY])
-                            else:
-                                c.execute('UPDATE programs SET end_date=? WHERE channel=? AND start_date=? AND end_date=?',[programs[i+1][1],program[0],program[1],program[2]])
-                        except Exception as e:
-                            if preserve:
-                                raise
-                            log(e)
-            if not preserve:
+            if preserve:
+                self._normalizeXMLTVSchedule(c, updatesId)
+            else:
+                channels = c.execute('SELECT DISTINCT channel FROM programs').fetchall()
+                programs_query = 'SELECT channel,start_date,end_date FROM programs WHERE channel=?'
+                for (channel_id,) in channels:
+                    if not channel_id:
+                        continue
+                    programs = c.execute(programs_query, [channel_id]).fetchall()
+                    for program, following in zip(programs, programs[1:]):
+                        if program[2] > following[1]:
+                            try:
+                                c.execute('UPDATE programs SET end_date=? WHERE channel=? AND start_date=? AND end_date=?',
+                                          [following[1], program[0], program[1], program[2]])
+                            except Exception as error:
+                                log(error)
                 self.conn.commit()
 
-            channels = c.execute(channel_query, scope_args).fetchall()
-            for channel in channels:
-                #log(channel[0])
-                programs = c.execute(programs_query, [channel[0]] + scope_args).fetchall()
-                for i,program in enumerate(programs[:-1]):
-                    channel_id = channel[0]
-                    this_start = program[1]
-                    this_end = program[2]
-                    next_start = programs[i+1][1]
-                    if this_end != next_start:
-                        try:
-                            c.execute(
-                            'INSERT INTO programs(channel, title, start_date, end_date, source, updates_id) VALUES(?, ?, ?, ?, ?, ?)',
-                            [channel_id, "?", this_end, next_start, self.source.KEY, updatesId])
-                        except Exception as e:
-                            if preserve:
-                                raise
-                            log(e)
-            if not preserve:
+                for (channel_id,) in channels:
+                    programs = c.execute(programs_query, [channel_id]).fetchall()
+                    for program, following in zip(programs, programs[1:]):
+                        if program[2] != following[1]:
+                            try:
+                                c.execute('INSERT INTO programs(channel, title, start_date, end_date, source, updates_id) VALUES(?, ?, ?, ?, ?, ?)',
+                                          [channel_id, '?', program[2], following[1], self.source.KEY, updatesId])
+                            except Exception as error:
+                                log(error)
                 self.conn.commit()
 
-            start = datetime.datetime.now().replace(minute=0,second=0,microsecond=0) - datetime.timedelta(hours=2)
-            channels = c.execute(channel_query, scope_args).fetchall()
-            for channel in channels:
-                #log(channel[0])
-                first_program = c.execute('SELECT channel,start_date FROM programs WHERE channel=?' +
-                                          scope + ' ORDER BY start_date', [channel[0]] + scope_args).fetchone()
-                if first_program:
-                    channel_id = channel[0]
-                    this_start = first_program[1]
-                    if this_start > start:
+                start = datetime.datetime.now().replace(minute=0, second=0, microsecond=0) - datetime.timedelta(hours=2)
+                for (channel_id,) in channels:
+                    first = c.execute('SELECT start_date FROM programs WHERE channel=? ORDER BY start_date',
+                                      [channel_id]).fetchone()
+                    if first and first[0] > start:
                         try:
-                            c.execute(
-                            'INSERT INTO programs(channel, title, start_date, end_date, source, updates_id) VALUES(?, ?, ?, ?, ?, ?)',
-                            [channel_id, "-", start, this_start, self.source.KEY, updatesId])
-                        except Exception as e:
-                            if preserve:
-                                raise
-                            log(e)
+                            c.execute('INSERT INTO programs(channel, title, start_date, end_date, source, updates_id) VALUES(?, ?, ?, ?, ?, ?)',
+                                      [channel_id, '-', start, first[0], self.source.KEY, updatesId])
+                        except Exception as error:
+                            log(error)
             if preserve:
                 if initial_order:
                     # Only a new DB's automatic M3U seed may yield to XMLTV.
@@ -744,11 +741,14 @@ class Database(object):
             self.conn.commit()
             if preserve:
                 self.source.needReset = False
+                self._failedXMLTVImport = None
+                self._busyXMLTVImport = (None, 0)
 
         except SourceUpdateCanceledException:
             if preserve:
                 self.conn.rollback()
                 self.source.needReset = True
+                self._failedXMLTVImport = cache_key
                 self.settingsChanged = settings_changed
                 self.updateFailed = True
                 return
@@ -758,7 +758,7 @@ class Database(object):
                       [self.source.KEY])  # cascades and deletes associated programs records
             self.conn.commit()
 
-        except Exception:
+        except Exception as error:
             import traceback as tb
             import sys
 
@@ -781,12 +781,61 @@ class Database(object):
             self.updateFailed = True
             if preserve:
                 self.source.needReset = True
+                error_code = getattr(error, 'sqlite_errorcode', 0)
+                # Older Kodi Python versions do not expose SQLite result codes.
+                locked = isinstance(error, sqlite3.OperationalError) and (
+                    (error_code & 0xff) in (getattr(sqlite3, 'SQLITE_BUSY', 5),
+                                            getattr(sqlite3, 'SQLITE_LOCKED', 6))
+                    if error_code else str(error).startswith((
+                        'database is locked', 'database table is locked',
+                        'database schema is locked', 'database is busy')))
+                if locked:
+                    self._failedXMLTVImport = None
+                    self._busyXMLTVImport = (cache_key, time.monotonic() + 30)
+                else:
+                    self._failedXMLTVImport = cache_key
                 self.settingsChanged = settings_changed
         finally:
             self.updateInProgress = False
             c.close()
             if not preserve:
                 xbmcvfs.delete(lock)
+
+    def _normalizeXMLTVSchedule(self, cursor, updates_id):
+        source = self.source.KEY
+        channels = cursor.execute('SELECT DISTINCT channel FROM programs WHERE source=?', [source]).fetchall()
+        insert_gap = ('INSERT INTO programs(channel, title, start_date, end_date, source, updates_id) '
+                      'VALUES(?, ?, ?, ?, ?, ?)')
+        grid_start = datetime.datetime.now().replace(minute=0, second=0, microsecond=0) - datetime.timedelta(hours=2)
+        alternatives = 0
+        for (channel,) in channels:
+            rows = cursor.execute('SELECT rowid, start_date, end_date FROM programs '
+                                  'WHERE source=? AND channel=? ORDER BY start_date, end_date DESC',
+                                  [source, channel]).fetchall()
+            schedule: List[sqlite3.Row] = []
+            for row in rows:
+                rowid, start, stop = row
+                if start is None or stop is None or stop <= start:
+                    raise ValueError('XMLTV schedule contains an invalid interval')
+                if schedule and start == schedule[-1][1]:
+                    # Competing records for one slot cannot both appear in the
+                    # single-lane grid. Keep the longest advertised interval.
+                    cursor.execute('DELETE FROM programs WHERE rowid=? AND source=?', [rowid, source])
+                    alternatives += 1
+                else:
+                    schedule.append(row)
+
+            if schedule and grid_start < schedule[0][1]:
+                cursor.execute(insert_gap, [channel, '-', grid_start, schedule[0][1], source, updates_id])
+            for (rowid, _, stop), (_, next_start, _) in zip(schedule, schedule[1:]):
+                if stop > next_start:
+                    cursor.execute('UPDATE programs SET end_date=? WHERE rowid=? AND source=?',
+                                   [next_start, rowid, source])
+                elif stop < next_start:
+                    cursor.execute(insert_gap, [channel, '?', stop, next_start, source, updates_id])
+        if alternatives:
+            xbmc.log('[script.tvguide.fullscreen] XMLTV resolved %d competing same-start programmes'
+                     % alternatives, xbmc.LOGDEBUG)
 
     def updateProgramList(self, callback, programList, channel):
         self._enqueueDatabaseRequest(self._updateProgramList, callback, programList, channel)
@@ -818,7 +867,8 @@ class Database(object):
         result = self._invokeAndBlockForResult(self._getEPGView, channelStart, date, progress_callback,
                                                clearExistingProgramList, category)
 
-        if self.updateFailed and (self.source.KEY != 'xmltv' or not result[2]):
+        if self.updateFailed and (self.source.KEY != 'xmltv' or
+                                  not (result[2] or getattr(self, '_retainedXMLTV', False))):
             raise SourceException('No channels or programs imported')
 
         return result
@@ -828,13 +878,14 @@ class Database(object):
         result = self._invokeAndBlockForResult(self._getQuickEPGView, channelStart, date, progress_callback,
                                                clearExistingProgramList, category)
 
-        if self.updateFailed and (self.source.KEY != 'xmltv' or not result[2]):
+        if self.updateFailed and (self.source.KEY != 'xmltv' or
+                                  not (result[2] or getattr(self, '_retainedXMLTV', False))):
             raise SourceException('No channels or programs imported')
 
         return result
 
     def _getEPGView(self, channelStart, date, progress_callback, clearExistingProgramList, category):
-        self._updateChannelAndProgramListCaches(date, progress_callback, clearExistingProgramList)
+        self._updateChannelAndProgramListCaches(date, progress_callback, clearExistingProgramList, retry_failed=False)
 
         channels = self._getChannelList(onlyVisible=True)
         if channelStart < 0:
@@ -849,7 +900,7 @@ class Database(object):
         return [channelStart, channelsOnPage, programs]
 
     def _getQuickEPGView(self, channelStart, date, progress_callback, clearExistingProgramList, category):
-        self._updateChannelAndProgramListCaches(date, progress_callback, clearExistingProgramList)
+        self._updateChannelAndProgramListCaches(date, progress_callback, clearExistingProgramList, retry_failed=False)
 
         channels = self._getChannelList(onlyVisible=True)
 
