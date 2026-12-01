@@ -1,4 +1,4 @@
-# TV Guide Fullscreen — 0.1.4~beta6 private Beta candidate
+# TV Guide Fullscreen — 0.1.4 Beta
 
 ## Introduction
 
@@ -6,12 +6,11 @@ TV Guide Fullscreen is a fullscreen XMLTV programme guide for Kodi: browse listi
 map channels to streams, search programmes, and set reminders or ordinary AutoPlay.
 This maintained Python 3 modernization fork builds on **primaeval's TV Guide
 Fullscreen**, retaining its Program add-on and background service.
-**[0.1.3 Beta](https://github.com/kcook98765/script.tvguide.fullscreen/releases/tag/v0.1.3-beta)** is available for Kodi Nexus and Omega.
-Independent exact-version ZIP install and upgrade checks are complete within the
-[documented scope](docs/beta-0.1.3.md#qualification). TV Guide Fullscreen
+**[0.1.4 Beta](https://github.com/kcook98765/script.tvguide.fullscreen/releases/tag/v0.1.4-beta)** is available for Kodi Nexus and Omega.
+See the [release scope and qualification](docs/beta-0.1.4.md). TV Guide Fullscreen
 supplies no subscriptions or feeds.
 
-## 0.1.4 Beta candidate
+## What changed in 0.1.4
 
 - Import overlapping XMLTV listings in chronological order and retain the
   previous schedule when a replacement fails. Ordinary navigation skips a
@@ -24,8 +23,11 @@ supplies no subscriptions or feeds.
 - Show invisible-button help again in Default, Dark and CatBar. Use the
   question mark or the Help setting to switch the overlay.
 
-The public installer remains 0.1.3 Beta. Distribution compatibility remains
-Nexus and Omega. The private qualification also tracks Matrix and Piers separately.
+Channel index colours follow the selected skin. Default uses orange and CatBar
+uses white. See the [custom skin guide](docs/custom-guide-skins.md) for overrides.
+
+Public distribution covers Nexus and Omega. Piers RC2 received preview smoke
+testing. The Matrix 19.5 foreground startup failure remains open.
 
 ## What changed in 0.1.3
 
@@ -100,7 +102,7 @@ as a promise that every legacy integration works. See the detailed
 
 The [Nexus 20.x](https://kcook98765.github.io/kcook-lab-repo/catalogs/nexus/addons.xml)
 and [Omega 21.x](https://kcook98765.github.io/kcook-lab-repo/catalogs/omega/addons.xml)
-catalogs offer **0.1.3 Beta**. The
+catalogs offer **0.1.4 Beta**. The
 [Matrix 19.x catalog](https://kcook98765.github.io/kcook-lab-repo/catalogs/matrix/addons.xml)
 stays on **0.1.1 Beta** pending investigation of the
 [Matrix startup fault](https://github.com/kcook98765/script.tvguide.fullscreen/issues/82).
@@ -111,10 +113,10 @@ guidance below.
 
 ### Direct GitHub Beta ZIP
 
-Download the [installer ZIP](https://github.com/kcook98765/script.tvguide.fullscreen/releases/download/v0.1.3-beta/script.tvguide.fullscreen-0.1.3.zip)
-and [SHA256SUMS](https://github.com/kcook98765/script.tvguide.fullscreen/releases/download/v0.1.3-beta/SHA256SUMS)
+Download the [installer ZIP](https://github.com/kcook98765/script.tvguide.fullscreen/releases/download/v0.1.4-beta/script.tvguide.fullscreen-0.1.4.zip)
+and [SHA256SUMS](https://github.com/kcook98765/script.tvguide.fullscreen/releases/download/v0.1.4-beta/SHA256SUMS)
 together without renaming. Run `sha256sum --check --strict SHA256SUMS` there;
-require `script.tvguide.fullscreen-0.1.3.zip: OK` before **Install from zip file**.
+require `script.tvguide.fullscreen-0.1.4.zip: OK` before **Install from zip file**.
 Do not install after a verification failure or use source-snapshot ZIPs as installers.
 Both routes require ordinary **Unknown sources** consent when prompted; ask your
 administrator if policy prevents installation, rather than bypassing it. No Reset is required.
@@ -149,15 +151,11 @@ same add-on ID, `script.tvguide.fullscreen`, for a normal in-place update;
 **do not uninstall with data removal or Reset Database**. Keep Kodi's official
 repository enabled so Kodi can resolve all six required dependencies normally;
 do not replace them with bundled modules or bypass dependency errors.
-Use the updated Nexus or Omega catalog or the verified 0.1.3 installer ZIP.
-No guide reset is needed. Independent exact-0.1.3 checks passed
-published-0.1.2 upgrade on Nexus 20.5 and integrated-0.1.2 upgrades on Omega 21.3
-and Piers RC2 preview, preserving captured guide state; see the
-[qualification limits](docs/beta-0.1.3.md#qualification). A native 0.1.1 to 0.1.2
-upgrade using the exact ZIPs on disposable Omega 21.3 preserved user settings,
-channels and saved stream mappings. The ZIP upgrade ran through a private test
-feed. Public catalog availability was verified separately. Updates from older builds
-or different fork IDs can require separate migration checks.
+Use the updated Nexus or Omega catalog or the verified 0.1.4 installer ZIP.
+Managed Kodi Lab tested direct upgrades from the published 0.1.3 Beta on
+Nexus 20.5 and Omega 21.3 with saved channel settings and rules.
+[Qualification details](docs/beta-0.1.4.md#qualification)
+
 Changing source offsets may reuse cached programmes; read the
 [refresh and rule-preservation cautions](docs/xmltv-source-offsets.md) before forcing refreshes.
 
@@ -169,9 +167,9 @@ Changing source offsets may reuse cached programmes; read the
 **UNOBSERVED**. An original playback-error dialog can remain while fallback plays.
 Logs are non-clean and inherited static findings remain; optional features,
 scheduler horizons/collisions/in-flight cancellation, upgrades and parity have limits.
-See the [0.1.3 qualification and limitations](docs/beta-0.1.3.md#qualification)
-and [technical release history](docs/release-history.md). Matrix 19.4 qualification
-is blocked before Stream Setup by an unclassified native startup fault.
+See the [0.1.4 qualification and limitations](docs/beta-0.1.4.md#qualification)
+and [technical release history](docs/release-history.md). Matrix 19.5 verified
+installation and exited on first foreground startup. The cause remains open.
 
 <a id="feedback-attribution-and-license"></a>
 
