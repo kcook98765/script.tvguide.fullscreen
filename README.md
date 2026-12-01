@@ -1,4 +1,4 @@
-# TV Guide Fullscreen — 0.1.3 Beta
+# TV Guide Fullscreen — 0.1.4~beta6 private Beta candidate
 
 ## Introduction
 
@@ -10,6 +10,22 @@ Fullscreen**, retaining its Program add-on and background service.
 Independent exact-version ZIP install and upgrade checks are complete within the
 [documented scope](docs/beta-0.1.3.md#qualification). TV Guide Fullscreen
 supplies no subscriptions or feeds.
+
+## 0.1.4 Beta candidate
+
+- Import overlapping XMLTV listings in chronological order and retain the
+  previous schedule when a replacement fails. Ordinary navigation skips a
+  failed unchanged cache. Temporary database locks can retry after a cooldown.
+- Find channel names using literal punctuation and return database errors to
+  the guide. Verify the original external stream reports with the affected
+  providers.
+- Match title and subtitle queries across common Unicode, apostrophe and
+  spacing differences while keeping original programme text and guide filters.
+- Show invisible-button help again in Default, Dark and CatBar. Use the
+  question mark or the Help setting to switch the overlay.
+
+The public installer remains 0.1.3 Beta. Distribution compatibility remains
+Nexus and Omega. The private qualification also tracks Matrix and Piers separately.
 
 ## What changed in 0.1.3
 

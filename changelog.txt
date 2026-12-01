@@ -1,3 +1,13 @@
+version 0.1.4~beta6 — Private Beta candidate
+- Resolve overlapping and same-start XMLTV programmes deterministically, add
+  only positive gaps and retain the previous guide on a failed import.
+- Avoid repeated imports during navigation. Retry temporary SQLite locks after
+  a cooldown and accept later replacements of the XMLTV file at the same path.
+- Match channel search text literally and return database errors to the caller.
+- Match programme title and subtitle variants while preserving displayed text,
+  visibility, active category, time window and source restrictions.
+- Restore the mouse-help toggle, target labels and hover in all bundled skins.
+
 version 0.1.3 — Beta prepared / pending owner publication
 - Refresh changed XMLTV content at the same local path, including unchanged or
   older timestamps; retain last-good data on rejected replacements.
