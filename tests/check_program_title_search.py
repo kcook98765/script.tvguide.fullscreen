@@ -92,6 +92,14 @@ class ProgramTitleSearch(unittest.TestCase):
         self.assertIsInstance(rows, list, 'SQL failure is not an empty result')
         return sorted(p.channel.id for p in rows)
 
+    def test_closed_database_is_reported_as_search_failure(self):
+        self.db.conn = None
+        self.assertIsNone(self.db._programSearch('Frontline'))
+
+    def test_channel_list_database_error_is_reported_as_search_failure(self):
+        with patch.object(self.db, '_getChannelList', side_effect=sqlite3.OperationalError('fixture error')):
+            self.assertIsNone(self.db._programSearch('Frontline'))
+
     def test_xml_parser_stored_rows_and_returned_metadata(self):
         self.assertIn(b'Georgie &amp; Mandy&apos;s', self.xml)
         self.assertIn(b'Mandy&#x2019;s', self.xml)
@@ -115,10 +123,10 @@ class ProgramTitleSearch(unittest.TestCase):
     def test_reported_main_titles_already_match_ascii_case_and_partial(self):
         for plot in ('false', 'true'):
             for query, expected in (
-                    ('60 Minutes', ['sixty']), (GEORGIE, ['georgie']),
+                    ('60 Minutes', ['sixty']), (GEORGIE, ['curly', 'georgie']),
                     ('Roseanne', ['padded', 'roseanne']), ('Frontline', ['frontline']),
                     (COMBINED, ['combined']), ('Minutes', ['sixty']),
-                    ("Mandy's", ['georgie'])):
+                    ("Mandy's", ['curly', 'georgie'])):
                 for variant in (query, query.upper(), query.lower()):
                     with self.subTest(plot=plot, query=variant):
                         self.assertEqual(self.ids(variant, plot), expected)
@@ -146,16 +154,26 @@ class ProgramTitleSearch(unittest.TestCase):
             self.assertEqual(self.ids('Waterfall', plot), [])
 
     def test_literal_entities_apostrophes_padding_and_injection_text(self):
-        # Deliberately retain LIKE semantics, not punctuation/HTML/fuzzy folding.
+        # Existing LIKE syntax and XML entity decoding remain distinct from normalization.
         for plot in ('false', 'true'):
             for query, expected in (
-                    (CURLY, ['curly']), (CURLY.upper(), ['curly']),
+                    (CURLY, ['curly', 'georgie']), (CURLY.upper(), ['curly', 'georgie']),
                     ('Georgie &amp; Mandy', []), ('Double &amp; Escape', ['entity']),
-                    ('Double & Escape', []), ('  Roseanne  ', ['padded']),
-                    (' Frontline ', []), ("x' OR 1=1 --", ['bound']),
+                    ('Double & Escape', []), ('  Roseanne  ', ['padded', 'roseanne']),
+                    (' Frontline ', ['frontline']), ("x' OR 1=1 --", ['bound']),
                     ('unmatched programme', [])):
                 with self.subTest(plot=plot, query=query):
                     self.assertEqual(self.ids(query, plot), expected)
+
+    def test_composition_case_and_internal_whitespace_match_in_title_subtitle_and_plot(self):
+        self.conn.execute('UPDATE programs SET title=?, sub_title=?, description=? WHERE channel=?',
+                          ('Cafe\u0301   東京', 'L’été\u00a0  Court', 'An evening at Cafe\u0301', 'frontline'))
+        self.assertEqual(self.ids('CAFÉ 東京'), ['frontline'])
+        self.assertEqual(self.ids(" l'ÉTÉ Court  "), ['frontline'])
+        self.assertEqual(self.ids('evening at café'), [])
+        self.assertEqual(self.ids('evening at café', 'true'), ['frontline'])
+        stored = self.conn.execute("SELECT title FROM programs WHERE channel='frontline'").fetchone()[0]
+        self.assertEqual(stored, 'Cafe\u0301   東京')
 
     def test_subtitle_cannot_bypass_window_visibility_category_or_source(self):
         self.conn.execute("UPDATE programs SET title='Other', sub_title='Needle'")

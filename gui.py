@@ -1745,13 +1745,16 @@ class TVGuide(xbmcgui.WindowXML):
         else:
             title = searches[action-2]
         search = d.input("Program Search",title)
-        if not search:
+        if not search or not search.strip():
             return
         searches = list(set([search] + searches))
         f = xbmcvfs.File(file_name,"wb")
         f.write('\n'.join(searches))
         f.close()
         programList = self.database.programSearch(search)
+        if programList is None:
+            d.ok('Program Search', 'The guide could not search its database. Please try again.')
+            return
         title = "Program Search"
         d = ProgramListDialog(title, programList, ADDON.getSetting('listing.sort.time') == 'true')
         d.doModal()
