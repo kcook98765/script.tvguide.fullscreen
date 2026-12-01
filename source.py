@@ -1054,8 +1054,6 @@ class Database(object):
         now = datetime.datetime.now()
         start_time = now - datetime.timedelta(hours=int(ADDON.getSetting('listing.hours')))
         end_time = now + datetime.timedelta(days=int(ADDON.getSetting('listing.days')))
-        channel_list = self._getChannelList(True, all=self.category == 'All Channels',
-                                            allowCategoryFallback=False)
         search = '%' + search_text(search) + '%'
         match = 'tvguide_search_text(title) LIKE ? OR tvguide_search_text(sub_title) LIKE ?'
         terms = [search, search]
@@ -1065,10 +1063,13 @@ class Database(object):
 
         if self.conn is None:
             return None
-        self.conn.create_function('tvguide_search_text', 1, search_text)
         programs = []
-        cursor = self.conn.cursor()
+        cursor = None
         try:
+            channel_list = self._getChannelList(True, all=self.category == 'All Channels',
+                                                allowCategoryFallback=False)
+            self.conn.create_function('tvguide_search_text', 1, search_text)
+            cursor = self.conn.cursor()
             for channel in channel_list:
                 cursor.execute('SELECT * FROM programs WHERE channel=? AND source=? '
                                'AND start_date>=? AND end_date<=? AND (' + match + ')',
@@ -1083,7 +1084,8 @@ class Database(object):
         except sqlite3.Error:
             return None  # Retain the existing error result for the caller.
         finally:
-            cursor.close()
+            if cursor is not None:
+                cursor.close()
         return programs
 
     def descriptionSearch(self, search):

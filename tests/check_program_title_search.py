@@ -92,6 +92,14 @@ class ProgramTitleSearch(unittest.TestCase):
         self.assertIsInstance(rows, list, 'SQL failure is not an empty result')
         return sorted(p.channel.id for p in rows)
 
+    def test_closed_database_is_reported_as_search_failure(self):
+        self.db.conn = None
+        self.assertIsNone(self.db._programSearch('Frontline'))
+
+    def test_channel_list_database_error_is_reported_as_search_failure(self):
+        with patch.object(self.db, '_getChannelList', side_effect=sqlite3.OperationalError('fixture error')):
+            self.assertIsNone(self.db._programSearch('Frontline'))
+
     def test_xml_parser_stored_rows_and_returned_metadata(self):
         self.assertIn(b'Georgie &amp; Mandy&apos;s', self.xml)
         self.assertIn(b'Mandy&#x2019;s', self.xml)
