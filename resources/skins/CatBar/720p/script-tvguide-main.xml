@@ -1612,6 +1612,7 @@
                 <scroll>true</scroll>
             </control>
 
+            <control type="label" id="4323"><width>1</width><height>1</height></control>
             <control type="label" id="4300">
                 <description>visibility marker for mouse control group</description>
                 <posx>0</posx>
@@ -1682,6 +1683,14 @@
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
                 </control>
+                <control type="group">
+                    <description>Mouse help for 44301</description>
+                    <posx>710</posx><posy>510</posy><width>288</width><height>200</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(44301)</visible>
+                    <control type="image"><width>288</width><height>200</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(44301)</visible></control>
+                    <control type="image"><width>288</width><height>200</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(44301)</visible></control>
+                    <control type="label"><width>288</width><height>200</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Now</label></control>
+                </control>
                 <control type="button" id="44302">
                     <description>navigate left BIG</description>
                     <posx>430</posx>
@@ -1696,6 +1705,14 @@
                     <focusedcolor>black</focusedcolor>
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
+                </control>
+                <control type="group">
+                    <description>Mouse help for 44302</description>
+                    <posx>430</posx><posy>510</posy><width>278</width><height>200</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(44302)</visible>
+                    <control type="image"><width>278</width><height>200</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(44302)</visible></control>
+                    <control type="image"><width>278</width><height>200</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(44302)</visible></control>
+                    <control type="label"><width>278</width><height>200</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Earlier</label></control>
                 </control>
                 <control type="button" id="4313">
                     <description>first channel</description>
@@ -1712,6 +1729,14 @@
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
                 </control>
+                <control type="group">
+                    <description>Mouse help for 4313</description>
+                    <posx>0</posx><posy>30</posy><width>180</width><height>30</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(4313)</visible>
+                    <control type="image"><width>180</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4313)</visible></control>
+                    <control type="image"><width>180</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4313)</visible></control>
+                    <control type="label"><width>180</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>First channel</label></control>
+                </control>
                 <control type="button" id="4318">
                     <description>next day</description>
                     <posx>100r</posx>
@@ -1726,6 +1751,14 @@
                     <focusedcolor>black</focusedcolor>
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
+                </control>
+                <control type="group">
+                    <description>Mouse help for 4318</description>
+                    <posx>100r</posx><posy>30</posy><width>100</width><height>30</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(4318)</visible>
+                    <control type="image"><width>100</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4318)</visible></control>
+                    <control type="image"><width>100</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4318)</visible></control>
+                    <control type="label"><width>100</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Next day</label></control>
                 </control>
                 <control type="button" id="4319">
                     <description>prev day</description>
@@ -1742,6 +1775,14 @@
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
                 </control>
+                <control type="group">
+                    <description>Mouse help for 4319</description>
+                    <posx>200r</posx><posy>30</posy><width>100</width><height>30</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(4319)</visible>
+                    <control type="image"><width>100</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4319)</visible></control>
+                    <control type="image"><width>100</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4319)</visible></control>
+                    <control type="label"><width>100</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Previous day</label></control>
+                </control>
                 <control type="button" id="44303">
                     <description>navigate up BIG</description>
                     <posx>0</posx>
@@ -1756,6 +1797,14 @@
                     <focusedcolor>black</focusedcolor>
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
+                </control>
+                <control type="group">
+                    <description>Mouse help for 44303</description>
+                    <posx>0</posx><posy>60</posy><width>180</width><height>208</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(44303)</visible>
+                    <control type="image"><width>180</width><height>208</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(44303)</visible></control>
+                    <control type="image"><width>180</width><height>208</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(44303)</visible></control>
+                    <control type="label"><width>180</width><height>208</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Page Up</label></control>
                 </control>
                 <control type="button" id="44304">
                     <description>navigate down BIG</description>
@@ -1772,6 +1821,14 @@
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
                 </control>
+                <control type="group">
+                    <description>Mouse help for 44304</description>
+                    <posx>0</posx><posy>270</posy><width>180</width><height>240</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(44304)</visible>
+                    <control type="image"><width>180</width><height>240</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(44304)</visible></control>
+                    <control type="image"><width>180</width><height>240</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(44304)</visible></control>
+                    <control type="label"><width>180</width><height>240</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Page Down</label></control>
+                </control>
                 <control type="button" id="44305">
                     <description>navigate right BIG</description>
                     <posx>1000</posx>
@@ -1786,6 +1843,14 @@
                     <focusedcolor>black</focusedcolor>
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
+                </control>
+                <control type="group">
+                    <description>Mouse help for 44305</description>
+                    <posx>1000</posx><posy>510</posy><width>280</width><height>200</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(44305)</visible>
+                    <control type="image"><width>280</width><height>200</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(44305)</visible></control>
+                    <control type="image"><width>280</width><height>200</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(44305)</visible></control>
+                    <control type="label"><width>280</width><height>200</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Later</label></control>
                 </control>
 
                 <control type="button" id="4309">
@@ -2053,6 +2118,22 @@
                     <focusedcolor>black</focusedcolor>
                     <texturefocus></texturefocus>
                     <texturenofocus></texturenofocus>
+                </control>
+                <control type="group">
+                    <description>Mouse help for 4308</description>
+                    <posx>180</posx><posy>30</posy><width>900</width><height>30</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(4308)</visible>
+                    <control type="image"><width>900</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4308)</visible></control>
+                    <control type="image"><width>900</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4308)</visible></control>
+                    <control type="label"><width>900</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Categories</label></control>
+                </control>
+                <control type="button" id="4324">
+                    <description>Show or hide mouse help</description>
+                    <posx>384</posx><posy>510</posy><width>36</width><height>28</height>
+                    <label>?</label><font>font13</font><align>center</align><aligny>center</aligny>
+                    <textcolor>yellow</textcolor><focusedcolor>yellow</focusedcolor>
+                    <texturenofocus colordiffuse="6600A000">tvg-progress-mid.png</texturenofocus>
+                    <texturefocus colordiffuse="A0B00000">tvg-progress-mid.png</texturefocus>
                 </control>
                 <control type="button" id="4306">
                     <description>exit</description>

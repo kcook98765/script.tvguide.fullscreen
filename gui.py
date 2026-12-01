@@ -476,15 +476,15 @@ class TVGuide(xbmcgui.WindowXML):
             self.setControlVisible(self.C_MAIN_PIP,False)
             self.setControlVisible(self.C_MAIN_VIDEO,True)
 
-        if ADDON.getSetting('help.invisiblebuttons') == 'true':
-            self.setControlVisible(self.C_MAIN_MOUSE_HELP_CONTROL,True)
-        else:
-            self.setControlVisible(self.C_MAIN_MOUSE_HELP_CONTROL,False)
+        mouse_help = ADDON.getSetting('help.invisiblebuttons') == 'true'
+        self.setControlVisible(self.C_MAIN_MOUSE_HELP_CONTROL, mouse_help)
 
         self._hideControl(self.C_MAIN_OSD_MOUSE_CONTROLS)
         self._hideControl(self.C_QUICK_EPG_MOUSE_CONTROLS)
         self._hideControl(self.C_MAIN_LAST_PLAYED_MOUSE_CONTROLS)
         self._hideControl(self.C_MAIN_MOUSE_CONTROLS, self.C_MAIN_OSD)
+        if mouse_help and ADDON.getSetting('mouse.controls') == 'true':
+            self._showControl(self.C_MAIN_MOUSE_CONTROLS)
         self._hideControl(self.C_MAIN_LAST_PLAYED)
         self._hideControl(self.C_UP_NEXT)
         self._hideControl(self.C_QUICK_EPG)
@@ -1290,11 +1290,9 @@ class TVGuide(xbmcgui.WindowXML):
         self.reopen()
 
     def invisibleButtonsHelp_toggle(self):
-        if ADDON.getSetting('help.invisiblebuttons') == 'false':
-            ADDON.setSetting('help.invisiblebuttons', 'true')
-        elif ADDON.getSetting('help.invisiblebuttons') == 'true':
-            ADDON.setSetting('help.invisiblebuttons', 'false')
-        self.reopen()
+        enabled = ADDON.getSetting('help.invisiblebuttons') != 'true'
+        ADDON.setSetting('help.invisiblebuttons', 'true' if enabled else 'false')
+        self.setControlVisible(self.C_MAIN_MOUSE_HELP_CONTROL, enabled)
 
     def reopen(self):
         import gui
@@ -4671,11 +4669,8 @@ class PopupMenu(xbmcgui.WindowXMLDialog):
 
         self.mode = MODE_POPUP_MENU
 
-        if xbmc.getCondVisibility('Control.IsVisible(44510)'):
-            if ADDON.getSetting('help.invisiblebuttons') == 'true':
-                self.setControlVisible(self.C_POPUP_MOUSE_HELP_CONTROL,False)
-            else:
-                self.setControlVisible(self.C_POPUP_MOUSE_HELP_CONTROL,True)
+        self.setControlVisible(self.C_POPUP_MOUSE_HELP_CONTROL,
+                               ADDON.getSetting('help.invisiblebuttons') == 'true')
 
         if self.program.channel:
             channelTitleControl.setLabel(self.program.channel.title)

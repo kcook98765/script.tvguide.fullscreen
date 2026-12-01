@@ -662,5 +662,12 @@
 				<visible>false</visible>
 			</control>
 		</control>
+        <control type="label" id="44510"><width>1</width><height>1</height></control>
+        <control type="label">
+            <description>Mouse help for closing the programme menu</description>
+            <posx>30</posx><posy>690</posy><width>220</width><height>24</height>
+            <label>Use Back to close</label><font>font13</font><textcolor>yellow</textcolor>
+            <visible>Control.IsVisible(44510)</visible>
+        </control>
     </controls>
 </window>
