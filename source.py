@@ -1063,6 +1063,8 @@ class Database(object):
             match += ' OR tvguide_search_text(description) LIKE ?'
             terms.append(search)
 
+        if self.conn is None:
+            return None
         self.conn.create_function('tvguide_search_text', 1, search_text)
         programs = []
         cursor = self.conn.cursor()
