@@ -4,6 +4,10 @@
 its 0.1.1 catalog after a 19.5 foreground startup failure. Piers RC2 passed a
 limited upgrade and database smoke test and remains a preview.
 
+The dated records below describe their original checkpoints. For earlier
+compatibility and upgrade details, see the [0.1.3 notes](beta-0.1.3.md) and
+[technical release history](release-history.md).
+
 > Historical VPN-removal checkpoint (2026-11-21, then unreleased): legacy Zomboided VPN Manager integration
 > is intentionally removed. Historical VPN-preservation audit rows below remain
 > verbatim, not current behavior claims. [Removal evidence/limits](vpn-manager-removal.md)

@@ -2,7 +2,7 @@
 
 The GitHub prerelease is tagged `v0.1.4-beta`. Kodi reads version `0.1.4`
 from the installer. The published Nexus and Omega feeds use that installer.
-[GitHub prerelease](https://github.com/kcook98765/script.tvguide.fullscreen/releases/tag/v0.1.4-beta) · [Kodi repository installation](https://github.com/kcook98765/kcook-lab-repo#install-in-kodi)
+[GitHub prerelease](https://github.com/kcook98765/script.tvguide.fullscreen/releases/tag/v0.1.4-beta) · [Kodi repository installation](https://github.com/kcook98765/kcook-lab-repo#repository-installation)
 
 ## Qualification
 
