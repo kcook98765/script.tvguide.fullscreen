@@ -10,6 +10,8 @@ Fullscreen**, retaining its Program add-on and background service.
 See the [release scope and qualification](docs/beta-0.1.4.md). TV Guide Fullscreen
 supplies no subscriptions or feeds.
 
+**Kodi Forum:** [Project discussion](https://forum.kodi.tv/showthread.php?tid=389950) for community questions and feedback.
+
 ## What changed in 0.1.4
 
 - Import overlapping XMLTV listings in chronological order and retain the
@@ -177,6 +179,7 @@ installation and exited on first foreground startup. The cause remains open.
 
 Based on [primaeval's TV Guide Fullscreen](https://github.com/primaeval/script.tvguide.fullscreen),
 Tommy Winther (twinther), FTV Guide/Thomas Geppert (bluezed), and Midraal's fork.
+The [original Kodi forum discussion](https://forum.kodi.tv/showthread.php?tid=282157) documents the upstream project.
 Thanks to iainmacleod, im85288, RayW1986, andy, Zomboided, tycoo, kjb86, Doctor-Eggs
 and all other credited contributors. No upstream endorsement is implied.
 [GPL v2 or later](LICENSE.txt) source notices and warranty disclaimer remain;
