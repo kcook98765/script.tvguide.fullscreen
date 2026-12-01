@@ -521,6 +521,8 @@ class Database(object):
         try:
             if preserve:
                 self.conn.execute('BEGIN IMMEDIATE')
+                self._retainedXMLTV = c.execute('SELECT 1 FROM programs WHERE source=? LIMIT 1',
+                                               [self.source.KEY]).fetchone() is not None
             initial_order: Optional[Dict[str, int]] = None
             if preserve:
                 row = c.execute('SELECT value FROM settings WHERE key=?',
@@ -821,7 +823,8 @@ class Database(object):
         result = self._invokeAndBlockForResult(self._getEPGView, channelStart, date, progress_callback,
                                                clearExistingProgramList, category)
 
-        if self.updateFailed and (self.source.KEY != 'xmltv' or not result[2]):
+        if self.updateFailed and (self.source.KEY != 'xmltv' or
+                                  not (result[2] or getattr(self, '_retainedXMLTV', False))):
             raise SourceException('No channels or programs imported')
 
         return result
@@ -831,7 +834,8 @@ class Database(object):
         result = self._invokeAndBlockForResult(self._getQuickEPGView, channelStart, date, progress_callback,
                                                clearExistingProgramList, category)
 
-        if self.updateFailed and (self.source.KEY != 'xmltv' or not result[2]):
+        if self.updateFailed and (self.source.KEY != 'xmltv' or
+                                  not (result[2] or getattr(self, '_retainedXMLTV', False))):
             raise SourceException('No channels or programs imported')
 
         return result

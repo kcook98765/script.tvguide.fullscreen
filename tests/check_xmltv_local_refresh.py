@@ -733,6 +733,12 @@ class LocalRefresh(unittest.TestCase):
                 self.assertFalse(db.updateInProgress)
                 self.assertEqual(self.snapshot(db), initial)
             self.assertEqual(parser.call_count, 1)
+        # A page without programmes can still be shown when an earlier guide
+        # remains usable. It must not be mistaken for an empty database.
+        db._getProgramList.return_value = []
+        db._invokeAndBlockForResult = lambda command, *args: command(*args)
+        self.assertEqual(db.getEPGView(0, date, clearExistingProgramList=False)[2], [])
+        self.assertEqual(db.getQuickEPGView(0, date, clearExistingProgramList=False)[2], [])
         self.inputs[0].write_bytes(feed('xmltv', True))
         self.source.updateLocalFile('xmltv.xml', str(self.inputs[0]), self.addon)
         db._getQuickEPGView(0, date, None, False, None)
