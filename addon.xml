@@ -20,7 +20,7 @@ provider-name="primaeval">
         <disclaimer lang="en_GB">Based on the original TV Guide addon by twinther, FTV Guide and Midraal's fork.</disclaimer>
         <platform>all</platform>
         <license>GPLv2</license>
-        <forum>http://forum.kodi.tv/showthread.php?tid=282157</forum>
+        <forum>https://forum.kodi.tv/showthread.php?tid=389950</forum>
         <source>https://github.com/kcook98765/script.tvguide.fullscreen</source>
         <website>https://github.com/kcook98765/script.tvguide.fullscreen</website>
         <email>primaeval</email>

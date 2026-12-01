@@ -60,7 +60,7 @@ def fallback(source, translation):
     return result
 
 
-def validate_manifest(root):
+def validate_manifest(root, forum='https://forum.kodi.tv/showthread.php?tid=389950'):
     old = ET.fromstring(original('addon.xml'))
     new = ET.parse(root / 'addon.xml').getroot()
     assert {k: v for k, v in old.attrib.items() if k != 'version'} == {
@@ -75,8 +75,9 @@ def validate_manifest(root):
         assert (root / path).is_file() and (root / path).read_bytes(), path
     meta = new.find("extension[@point='xbmc.addon.metadata']")
     old_meta = old.find("extension[@point='xbmc.addon.metadata']")
-    for tag in ('disclaimer', 'license', 'platform', 'forum', 'email'):
+    for tag in ('disclaimer', 'license', 'platform', 'email'):
         assert meta.findtext(tag) == old_meta.findtext(tag), tag
+    assert [element.text for element in meta.findall('forum')] == [forum]
     for tag in ('website', 'source'):
         assert meta.findtext(tag) == 'https://github.com/kcook98765/script.tvguide.fullscreen', tag
     description = meta.findtext('description') or ''
@@ -140,6 +141,8 @@ class PackageMetadataTests(unittest.TestCase):
 
     def test_manifest_metadata_and_entrypoint_identity(self):
         validate_manifest(ROOT)
+        self.assertIn('https://forum.kodi.tv/showthread.php?tid=282157',
+                      (ROOT / 'README.md').read_text('utf-8'))
 
     def test_dependency_negative_controls(self):
         import copy
@@ -263,7 +266,7 @@ class HistoricalPackageMetadataTests(unittest.TestCase):
     def test_artwork_era_manifest_metadata_and_entrypoint_identity(self):
         with git_snapshot(ARTWORK_COMMIT) as root:
             self.assertEqual(ET.parse(root / 'addon.xml').getroot().get('version'), '0.1.1')
-            validate_manifest(root)
+            validate_manifest(root, forum='http://forum.kodi.tv/showthread.php?tid=282157')
 
 
 if __name__ == '__main__':
