@@ -166,8 +166,8 @@ class ChannelSearchEmpty(unittest.TestCase):
                 ('a', 'fixture', end, end + datetime.timedelta(hours=2))):
             row = (channel, source) + metadata[:2] + (str(begin), str(finish)) + metadata[4:]
             self.conn.execute('INSERT INTO programs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', row)
-        # Exercises existing case-insensitive regex and space -> .* behavior.
-        result = self.search('fIxTuRe n.ws')
+        # Case-insensitive words are matched literally, in order.
+        result = self.search('fIxTuRe n ws')
         self.assertEqual(len(result), 1)
         expected = self.Program(self.channels[0], *metadata[:2], start, end,
                                 *metadata[4:6], *metadata[6:8],
@@ -177,6 +177,59 @@ class ChannelSearchEmpty(unittest.TestCase):
         self.assertTrue(self.conn.last_cursor.closed)
         self.assertTrue(self.conn.last_cursor.executed)
         self.assertEqual(self.visible_requests, [True])
+
+    def test_channel_punctuation_and_unicode_are_literal_and_ids_are_bound(self):
+        cases = [("weather's.id", 'The Weather Channel'), ('nation', 'Weather Nation'),
+                 ('travel', 'Travel + Escape'), ('other', 'Travel Escape'),
+                 ('arts', "Arts (HD) [Local] & O'Clock"), ('unicode', 'Météo 東京')]
+        self.channels = [SimpleNamespace(id=key, title=title) for key, title in cases]
+        start = str(self.now - datetime.timedelta(minutes=15))
+        end = str(self.now + datetime.timedelta(minutes=15))
+        for key, title in cases:
+            self.conn.execute('INSERT INTO programs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                              (key, 'fixture', title, None, start, end) + (None,) * 9)
+        for query, expected in [('weather', {"weather's.id", 'nation'}), ('travel + escape', {'travel'}),
+                                ("(HD) [Local] & O'Clock", {'arts'}), ('[', {'arts'}),
+                                ('MÉTÉO 東京', {'unicode'}), ('.*', set()), ('  ', set())]:
+            with self.subTest(query=query):
+                self.assertEqual({item.channel.id for item in self.search(query)}, expected)
+
+    def test_many_matching_channels_do_not_exceed_sqlite_bind_limits(self):
+        self.channels = [SimpleNamespace(id=str(index), title='Fixture') for index in range(905)]
+        start = str(self.now - datetime.timedelta(minutes=15))
+        end = str(self.now + datetime.timedelta(minutes=15))
+        for channel in self.channels:
+            self.conn.execute('INSERT INTO programs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                              (channel.id, 'fixture', 'Fixture', None, start, end) + (None,) * 9)
+        self.assertEqual(len(self.search('fixture')), 905)
+
+    def test_selection_errors_keep_the_guide_and_use_a_bounded_dialog(self):
+        from unittest.mock import Mock
+        from check_typed_mappings import body
+
+        programme = SimpleNamespace(channel=self.channels[0], startDate=self.now, endDate=self.now)
+        notice = Mock()
+        kodi_log = Mock()
+        database_error = type('DatabaseOperationError', (RuntimeError,), {})
+        env = dict(xbmcgui=SimpleNamespace(Dialog=lambda: SimpleNamespace(input=lambda *args: 'weather', ok=notice)),
+                   xbmc=SimpleNamespace(log=kodi_log, LOGERROR=1), src=SimpleNamespace(DatabaseOperationError=database_error),
+                   ADDON=SimpleNamespace(getSetting=lambda key: ''), datetime=datetime,
+                   ACTION_LEFT=1, ACTION_RIGHT=2, KEY_CONTEXT_MENU=3,
+                   ProgramListDialog=lambda *args: SimpleNamespace(index=0, action=None, doModal=Mock()))
+        guide = SimpleNamespace(database=SimpleNamespace(channelSearch=Mock(return_value=[programme])),
+                                playOrChoose=Mock(side_effect=RuntimeError('private fixture stream')),
+                                close=Mock())
+        search = body('gui.py', 'TVGuide', 'channelSearch', env)
+        search(guide)
+        guide.playOrChoose.assert_called_once_with(programme, True)
+        self.assertIn('stream mapping', notice.call_args.args[1])
+        self.assertNotIn('private fixture stream', str(kodi_log.call_args))
+        guide.close.assert_not_called()
+        notice.reset_mock()
+        guide.database.channelSearch.side_effect = database_error('synthetic SQLite failure')
+        search(guide)
+        self.assertIn('could not search', notice.call_args.args[1])
+        guide.close.assert_not_called()
 
 
 if __name__ == '__main__':

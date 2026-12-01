@@ -186,3 +186,10 @@ See the [changelog](changelog.txt) and [release history](docs/release-history.md
 
 Historical downloads, preparation, technical detail and screenshot provenance have
 moved to [release history](docs/release-history.md); installation is [above](#installation).
+
+### Channel search
+
+Channel search uses case-insensitive literal text. Space-separated terms match
+in order, so `travel + escape` keeps the plus sign and `weather channel` finds a
+name containing both terms. Use Stream Setup if a matching channel has no
+usable mapping.

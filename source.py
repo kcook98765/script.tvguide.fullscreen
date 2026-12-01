@@ -29,6 +29,8 @@ import os
 import hashlib
 from typing import Dict, Optional, Tuple
 import threading
+from concurrent.futures import Future
+from queue import Empty, Queue
 import datetime
 from dateutil import tz
 import time
@@ -91,15 +93,19 @@ class DatabaseSchemaException(sqlite3.DatabaseError):
     pass
 
 
+class DatabaseOperationError(RuntimeError):
+    """A synchronized database request failed or the worker has closed."""
+
+
 class Database(object):
     SOURCE_DB = 'source.db'
     CHANNELS_PER_PAGE = int(ADDON.getSetting('channels.per.page'))
 
     def __init__(self,force=False):
         self.conn = None
-        self.eventQueue = list()
-        self.event = threading.Event()
-        self.eventResults = dict()
+        self._databaseRequests = Queue()
+        self._databaseRequestLock = threading.Lock()
+        self._databaseClosing = False
 
         self.loadOptional(force)
         self.source = instantiateSource(force)
@@ -266,55 +272,73 @@ class Database(object):
             f.close()
 
 
+    def _enqueueDatabaseRequest(self, command, callback, *args, response=None):
+        with self._databaseRequestLock:
+            if self._databaseClosing:
+                if command == self._close:
+                    return
+                raise DatabaseOperationError('The guide database is closing')
+            if command == self._close:
+                self._databaseClosing = True
+            self._databaseRequests.put((command, callback, args, response))
+
     def eventLoop(self):
-        print('Database.eventLoop() >>>>>>>>>> starting...')
-        while True:
-            self.event.wait()
-            self.event.clear()
-
-            event = self.eventQueue.pop(0)
-
-            command = event[0]
-            callback = event[1]
-
-            print('Database.eventLoop() >>>>>>>>>> processing command: ' + command.__name__)
-
-            try:
-                result = command(*event[2:])
-                self.eventResults[command.__name__] = result
-
-                if callback:
-                    if self._initialize == command:
-                        threading.Thread(name='Database callback', target=callback, args=[result]).start()
-                    else:
-                        threading.Thread(name='Database callback', target=callback).start()
-
-                if self._close == command:
-                    del self.eventQueue[:]
-                    break
-
-            except Exception as detail:
-                xbmc.log('Database.eventLoop() >>>>>>>>>> exception! %s = %s' % (detail,command.__name__), xbmc.LOGERROR)
-                xbmc.executebuiltin("ActivateWindow(Home)")
-
-        print('Database.eventLoop() >>>>>>>>>> exiting...')
+        try:
+            while True:
+                command, callback, args, response = self._databaseRequests.get()
+                closing = command == self._close
+                initializing = command == self._initialize
+                try:
+                    result = command(*args)
+                except BaseException as error:
+                    # Complete the requesting caller even if Kodi terminates
+                    # the worker during a command. A failed write cannot
+                    # leave a partial transaction for the next command.
+                    if not isinstance(error, Exception):
+                        if response is not None:
+                            response.set_exception(DatabaseOperationError('The guide database worker stopped'))
+                        raise
+                    if response is not None:
+                        response.set_exception(error)
+                    xbmc.log('[script.tvguide.fullscreen] Database %s failed (%s)'
+                             % (command.__name__, type(error).__name__), xbmc.LOGERROR)
+                    if self.conn is not None and not closing:
+                        try:
+                            self.conn.rollback()
+                        except sqlite3.Error:
+                            xbmc.log('[script.tvguide.fullscreen] Database rollback failed', xbmc.LOGERROR)
+                    if callback and (initializing or closing):
+                        args = (False,) if initializing else ()
+                        threading.Thread(name='Database callback', target=callback, args=args).start()
+                else:
+                    if response is not None:
+                        response.set_result(result)
+                    if callback:
+                        args = (result,) if initializing else ()
+                        threading.Thread(name='Database callback', target=callback, args=args).start()
+                if closing:
+                    return
+        finally:
+            with self._databaseRequestLock:
+                self._databaseClosing = True
+                while True:
+                    try:
+                        _, _, _, response = self._databaseRequests.get_nowait()
+                    except Empty:
+                        break
+                    if response is not None:
+                        response.set_exception(DatabaseOperationError('The guide database worker stopped'))
 
     def _invokeAndBlockForResult(self, method, *args):
-        sqlite3.register_adapter(datetime.datetime, self.adapt_datetime)
-        sqlite3.register_converter('timestamp', self.convert_datetime)
-        event = [method, None]
-        event.extend(args)
-        self.eventQueue.append(event)
-        self.event.set()
-        while not method.__name__ in self.eventResults:
-            time.sleep(0.1)
-        result = self.eventResults.get(method.__name__)
-        del self.eventResults[method.__name__]
-        return result
+        response = Future()
+        self._enqueueDatabaseRequest(method, None, *args, response=response)
+        try:
+            return response.result()
+        except Exception as error:
+            raise DatabaseOperationError('Guide database request failed: ' + method.__name__) from error
 
     def initialize(self, callback, cancel_requested_callback=None):
-        self.eventQueue.append([self._initialize, callback, cancel_requested_callback])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._initialize, callback, cancel_requested_callback)
 
     def _initialize(self, cancel_requested_callback):
         sqlite3.register_adapter(datetime.datetime, self.adapt_datetime)
@@ -365,8 +389,7 @@ class Database(object):
         return self.conn is not None
 
     def close(self, callback=None):
-        self.eventQueue.append([self._close, callback])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._close, callback)
 
     def _close(self):
         try:
@@ -460,9 +483,8 @@ class Database(object):
 
     def updateChannelAndProgramListCaches(self, callback, date=datetime.datetime.now(), progress_callback=None,
                                           clearExistingProgramList=True):
-        self.eventQueue.append(
-            [self._updateChannelAndProgramListCaches, callback, date, progress_callback, clearExistingProgramList])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._updateChannelAndProgramListCaches, callback, date, progress_callback,
+                                     clearExistingProgramList)
 
     def _updateChannelAndProgramListCaches(self, date, progress_callback, clearExistingProgramList):
         if self.source.KEY == 'xmltv' and not self.source.needReset and not self._isCacheExpired(date):
@@ -761,9 +783,7 @@ class Database(object):
                 xbmcvfs.delete(lock)
 
     def updateProgramList(self, callback, programList, channel):
-        self.eventQueue.append(
-            [self._updateProgramList, callback, programList, channel])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._updateProgramList, callback, programList, channel)
 
     def _updateProgramList(self, programList, channel):
         # todo workaround service.py 'forgets' the adapter and convert set in _initialize.. wtf?!
@@ -859,8 +879,7 @@ class Database(object):
         return channels[idx]
 
     def deleteLineup(self, callback, lineup):
-        self.eventQueue.append([self._deleteLineup, callback, lineup])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._deleteLineup, callback, lineup)
 
     def _deleteLineup(self, lineup):
         c = self.conn.cursor()
@@ -874,8 +893,7 @@ class Database(object):
         self.conn.commit()
 
     def saveLineup(self, callback, channelList, lineup):
-        self.eventQueue.append([self._saveLineup, callback, channelList, lineup])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._saveLineup, callback, channelList, lineup)
 
     def _saveLineup(self, channelList, lineup):
         c = self.conn.cursor()
@@ -939,8 +957,7 @@ class Database(object):
         return self._saveChannelList(channelList, initial_m3u)
 
     def saveChannelList(self, callback, channelList):
-        self.eventQueue.append([self._saveChannelList, callback, channelList])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._saveChannelList, callback, channelList)
 
     def _saveChannelList(self, channelList, initial_m3u=False):
         c = self.conn.cursor()
@@ -1169,33 +1186,43 @@ class Database(object):
         return self._invokeAndBlockForResult(self._channelSearch, search)
 
     def _channelSearch(self, search):
-        programList = []
+        terms = search.casefold().split()
+        if not terms:
+            return []
         now = datetime.datetime.now()
-        c = self.conn.cursor()
-        channels = self._getChannelList(True)
-        channelIds = [cc.id for cc in channels]
-        channelMap = dict()
-        ids = []
-        for cc in channels:
-            if cc.id:
-                channelMap[cc.id] = cc
-                search = search.replace(' ','.*')
-                if re.search(search,cc.title,flags=re.I):
-                    ids.append(cc.id)
-        if not ids:
-            c.close()
-            return programList
-        ids_string = '\',\''.join(ids)
-        c.execute('SELECT * FROM programs WHERE channel IN (\'' + ids_string + '\') AND source=? AND start_date<=? AND end_date>=? ',
-                  [self.source.KEY, now, now])
-        for row in c:
-            program = Program(channelMap[row['channel']], title=row['title'], sub_title=row['sub_title'], startDate=row['start_date'], endDate=row['end_date'],
-                          description=row['description'], categories=row['categories'],
-                          imageLarge=row['image_large'], imageSmall=row['image_small'], season=row['season'], episode=row['episode'],
-                          is_new=row['is_new'], is_movie=row['is_movie'], language=row['language'])
-            programList.append(program)
-        c.close()
-        return programList
+        channel_map = {}
+        for channel in self._getChannelList(True):
+            if not channel.id:
+                continue
+            remaining = channel.title.casefold()
+            for term in terms:
+                _, found, remaining = remaining.partition(term)
+                if not found:
+                    break
+            else:
+                channel_map[channel.id] = channel
+
+        programs = []
+        ids = list(channel_map)
+        cursor = self.conn.cursor()
+        try:
+            # Leave room for the three other parameters on older SQLite builds.
+            for offset in range(0, len(ids), 900):
+                batch = ids[offset:offset + 900]
+                placeholders = ','.join('?' for _ in batch)
+                cursor.execute('SELECT * FROM programs WHERE channel IN (' + placeholders + ') '
+                               'AND source=? AND start_date<=? AND end_date>=?',
+                               [*batch, self.source.KEY, now, now])
+                for row in cursor:
+                    programs.append(Program(channel_map[row['channel']], title=row['title'], sub_title=row['sub_title'],
+                                            startDate=row['start_date'], endDate=row['end_date'],
+                                            description=row['description'], categories=row['categories'],
+                                            imageLarge=row['image_large'], imageSmall=row['image_small'],
+                                            season=row['season'], episode=row['episode'], is_new=row['is_new'],
+                                            is_movie=row['is_movie'], language=row['language']))
+        finally:
+            cursor.close()
+        return programs
 
     def getNowList(self):
         return self._invokeAndBlockForResult(self._getNowList)
@@ -1343,10 +1370,11 @@ class Database(object):
             if c.id:
                 channelMap[c.id] = c
 
-        if not channels:
+        if not channelMap:
             return []
 
         c = self.conn.cursor()
+        placeholders = ','.join('?' for _ in channelMap)
         #once
         #TODO always, notifications,autoplays
         c.execute(
@@ -1364,8 +1392,8 @@ class Database(object):
             '(SELECT 1 FROM autoplaywiths w WHERE w.channel=p.channel AND w.program_title=p.title AND w.source=p.source AND w.type=1 ) AS autoplaywith_scheduled_always, '+
             '(SELECT 1 FROM autoplaywiths w WHERE w.channel=p.channel AND w.program_title=p.title AND w.source=p.source AND w.type=3 AND time(w.start_date,"unixepoch")=time(p.start_date,"unixepoch")) AS autoplaywith_scheduled_daily, '+
             '(SELECT 1 FROM autoplaywiths w WHERE w.channel=p.channel AND w.program_title=p.title AND w.source=p.source AND w.type=2 AND p.is_new = "New") AS autoplaywith_scheduled_new '+
-            'FROM programs p WHERE p.channel IN (\'' + ('\',\''.join(channelMap.keys())) + '\') AND p.source=? AND p.end_date > ? AND p.start_date < ?',
-            [self.source.KEY, startTime, endTime])
+            'FROM programs p WHERE p.channel IN (' + placeholders + ') AND p.source=? AND p.end_date > ? AND p.start_date < ?',
+            [*channelMap, self.source.KEY, startTime, endTime])
 
         for row in c:
             notification_scheduled = row['notification_scheduled_once'] or row['notification_scheduled_always'] or row['notification_scheduled_new'] or row['notification_scheduled_daily'] or row['notification_scheduled_regex']
@@ -1522,8 +1550,7 @@ class Database(object):
         return stream_urls
 
     def deleteCustomStreamUrl(self, channel):
-        self.eventQueue.append([self._deleteCustomStreamUrl, None, channel])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._deleteCustomStreamUrl, None, channel)
 
     def _deleteCustomStreamUrl(self, channel):
         c = self.conn.cursor()
@@ -1532,8 +1559,7 @@ class Database(object):
         c.close()
 
     def clearCustomStreamUrls(self):
-        self.eventQueue.append([self._clearCustomStreamUrls, None])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._clearCustomStreamUrls, None)
 
     def _clearCustomStreamUrls(self):
         c = self.conn.cursor()
@@ -1542,8 +1568,7 @@ class Database(object):
         c.close()
 
     def clearAltCustomStreamUrls(self):
-        self.eventQueue.append([self._clearAltCustomStreamUrls, None])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._clearAltCustomStreamUrls, None)
 
     def _clearAltCustomStreamUrls(self):
         c = self.conn.cursor()
@@ -1552,8 +1577,7 @@ class Database(object):
         c.close()
 
     def deleteAltCustomStreamUrl(self, url):
-        self.eventQueue.append([self._deleteAltCustomStreamUrl, None, url])
-        self.event.set()
+        self._enqueueDatabaseRequest(self._deleteAltCustomStreamUrl, None, url)
 
     def _deleteAltCustomStreamUrl(self, url):
         c = self.conn.cursor()
