@@ -1231,20 +1231,17 @@ class Database(object):
         programList = []
         now = datetime.datetime.now()
         channels = self._getChannelList(True)
-        channelIds = [c.id for c in channels]
-        channelMap = dict()
-        for cc in channels:
-            if cc.id:
-                channelMap[cc.id] = cc
+        channelMap = {channel.id: channel for channel in channels if channel.id}
+        if not channelMap:
+            return programList
 
         c = self.conn.cursor()
-        c.execute(
-            'SELECT DISTINCT p.*' +
-            'FROM programs p, channels c WHERE p.channel IN (\'' + ('\',\''.join(channelIds)) + '\') AND p.channel=c.id AND p.source=? AND p.end_date >= ? AND p.start_date <= ?' +
-            'ORDER BY c.weight',
-            [self.source.KEY, now, now])
-
+        c.execute('SELECT p.* FROM programs p JOIN channels c ON p.channel=c.id AND p.source=c.source '
+                  'WHERE p.source=? AND p.end_date>=? AND p.start_date<=? ORDER BY c.weight',
+                  [self.source.KEY, now, now])
         for row in c:
+            if row['channel'] not in channelMap:
+                continue
             notification_scheduled = ''
             autoplay_scheduled = ''
             autoplaywith_scheduled = ''
