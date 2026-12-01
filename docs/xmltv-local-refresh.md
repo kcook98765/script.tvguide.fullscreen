@@ -122,3 +122,24 @@ points and unverified online URLs. This is not a clean static acceptance or a
 before/after type comparison. Matrix/Omega/Piers were not rerun in this checkpoint;
 their historical limits remain. No native actions were taken; candidate native
 upgrade acceptance is separate.
+
+## Programme conflicts and failed imports
+
+An XMLTV import replaces the feed's full schedule in one transaction. The guide
+orders each channel's programmes by start time. For duplicate start and stop
+times, the last feed entry supplies the metadata, including for merged inputs.
+Where entries start together but advertise different stops, the longest interval
+represents that slot. There is only one lane per channel. The log records the
+number of competing entries resolved. An earlier programme ends at the next
+programme's distinct start if the two overlap. Gaps are filled only when there
+is a positive interval between entries. Raw zero- and negative-duration input
+is discarded by the XMLTV parser.
+
+A database error rolls back the replacement, including timestamps and the
+successful-import marker. The foreground guide skips repeated attempts for the
+same failed cache in that session. Changed cache contents, reopening the guide,
+or a separate explicit refresh allow a fresh attempt. A busy or locked SQLite
+database is treated as temporary and the guide waits 30 seconds before trying
+that unchanged cache on another redraw. A failure does not require deleting the
+database. Channel settings, rules and unrelated source records are outside the
+schedule replacement.

@@ -56,7 +56,7 @@ class InitialOrder(unittest.TestCase):
             '_wasSettingsChanged', '_isCacheExpired', '_getChannelList', 'getChannelList',
             'saveChannelListBlock', '_saveChannelListBlock', '_saveChannelList',
             '_setCustomStreamUrls', 'setCustomStreamUrls',
-            '_updateChannelAndProgramListCaches', '_updateChannelAndProgramListCachesLocked'})
+            '_updateChannelAndProgramListCaches', '_updateChannelAndProgramListCachesLocked', '_normalizeXMLTVSchedule'})
 
     def write_playlist(self, ids):
         self.playlist.write_text('#EXTM3U\n' + ''.join(
