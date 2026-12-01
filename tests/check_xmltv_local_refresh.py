@@ -763,6 +763,39 @@ class LocalRefresh(unittest.TestCase):
         self.assertFalse(db.updateFailed)
         self.assertEqual(conn.execute("SELECT title FROM programs WHERE source='other'").fetchone()[0], 'Foreign')
 
+    def test_locked_database_retries_unchanged_cache_after_cooldown(self):
+        database = str(self.profile / 'contention.db')
+        db = self.database(database)
+        self.update(db)
+        before = self.snapshot(db)
+        self.inputs[0].write_bytes(feed('xmltv', True))
+        self.reopen()
+        db.source = self.source
+        db.conn.execute('PRAGMA busy_timeout=0')
+        date = datetime.datetime(2026, 11, 20)
+        clock = Mock(return_value=100)
+        locker = sqlite3.connect(database)
+        self.addCleanup(locker.close)
+        locker.execute('BEGIN IMMEDIATE')
+        with patch.object(self.env['time'], 'monotonic', clock):
+            try:
+                db._updateChannelAndProgramListCaches(date, None, True, retry_failed=False)
+                self.assertTrue(db.updateFailed)
+                self.assertTrue(db._retainedXMLTV)
+                self.assertEqual(self.snapshot(db), before)
+            finally:
+                locker.rollback()
+            clock.return_value = 105
+            db._updateChannelAndProgramListCaches(date, None, True, retry_failed=False)
+            self.assertEqual(self.snapshot(db), before)
+            clock.return_value = 131
+            db._updateChannelAndProgramListCaches(date, None, True, retry_failed=False)
+            self.assertFalse(db.updateFailed)
+            self.assertFalse(db.source.needReset)
+            self.assertEqual([row[0] for row in db.conn.execute(
+                "SELECT title FROM programs WHERE source='xmltv' AND channel='xmltv' "
+                "AND title NOT IN ('-', '?') ORDER BY start_date")], ['New', 'Added'])
+
     def test_overlap_adjustment_collision_preserves_exact_other_provider_row(self):
         db = self.database()
         self.update(db)

@@ -511,8 +511,12 @@ class Database(object):
         cache_key = None
         if preserve:
             cache_key = self.source.getCacheKey()
-            if not retry_failed and cache_key == getattr(self, '_failedXMLTVImport', None):
-                return  # The unchanged cache already failed in this guide session.
+            if not retry_failed:
+                if cache_key == getattr(self, '_failedXMLTVImport', None):
+                    return  # The unchanged cache already failed in this guide session.
+                busy_cache, retry_at = getattr(self, '_busyXMLTVImport', (None, 0))
+                if cache_key == busy_cache and time.monotonic() < retry_at:
+                    return
         self.updateInProgress = True
         self.updateFailed = False
         dateStr = date.strftime('%Y-%m-%d')
@@ -520,9 +524,9 @@ class Database(object):
         settings_changed = self.settingsChanged
         try:
             if preserve:
-                self.conn.execute('BEGIN IMMEDIATE')
                 self._retainedXMLTV = c.execute('SELECT 1 FROM programs WHERE source=? LIMIT 1',
                                                [self.source.KEY]).fetchone() is not None
+                self.conn.execute('BEGIN IMMEDIATE')
             initial_order: Optional[Dict[str, int]] = None
             if preserve:
                 row = c.execute('SELECT value FROM settings WHERE key=?',
@@ -709,6 +713,7 @@ class Database(object):
             if preserve:
                 self.source.needReset = False
                 self._failedXMLTVImport = None
+                self._busyXMLTVImport = (None, 0)
 
         except SourceUpdateCanceledException:
             if preserve:
@@ -724,7 +729,7 @@ class Database(object):
                       [self.source.KEY])  # cascades and deletes associated programs records
             self.conn.commit()
 
-        except Exception:
+        except Exception as error:
             import traceback as tb
             import sys
 
@@ -747,7 +752,18 @@ class Database(object):
             self.updateFailed = True
             if preserve:
                 self.source.needReset = True
-                self._failedXMLTVImport = cache_key
+                error_code = getattr(error, 'sqlite_errorcode', 0)
+                # Older Kodi Python versions do not expose SQLite result codes.
+                locked = isinstance(error, sqlite3.OperationalError) and (
+                    (error_code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                    if error_code else str(error).startswith((
+                        'database is locked', 'database table is locked',
+                        'database schema is locked', 'database is busy')))
+                if locked:
+                    self._failedXMLTVImport = None
+                    self._busyXMLTVImport = (cache_key, time.monotonic() + 30)
+                else:
+                    self._failedXMLTVImport = cache_key
                 self.settingsChanged = settings_changed
         finally:
             self.updateInProgress = False

@@ -138,6 +138,8 @@ is discarded by the XMLTV parser.
 A database error rolls back the replacement, including timestamps and the
 successful-import marker. The foreground guide skips repeated attempts for the
 same failed cache in that session. Changed cache contents, reopening the guide,
-or a separate explicit refresh allow a fresh attempt. A failure does not require
-deleting the database. Channel settings, rules and unrelated source records are
-outside the schedule replacement.
+or a separate explicit refresh allow a fresh attempt. A busy or locked SQLite
+database is treated as temporary and the guide waits 30 seconds before trying
+that unchanged cache on another redraw. A failure does not require deleting the
+database. Channel settings, rules and unrelated source records are outside the
+schedule replacement.
