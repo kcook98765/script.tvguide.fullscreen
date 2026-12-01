@@ -106,6 +106,7 @@ class Database(object):
 
         self.updateInProgress = False
         self.updateFailed = False
+        self._busyXMLTVImport: Tuple[Optional[str], float] = (None, 0)
         self.settingsChanged = None
         self.alreadyTriedUnlinking = False
         self.channelList = list()
@@ -755,7 +756,8 @@ class Database(object):
                 error_code = getattr(error, 'sqlite_errorcode', 0)
                 # Older Kodi Python versions do not expose SQLite result codes.
                 locked = isinstance(error, sqlite3.OperationalError) and (
-                    (error_code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                    (error_code & 0xff) in (getattr(sqlite3, 'SQLITE_BUSY', 5),
+                                            getattr(sqlite3, 'SQLITE_LOCKED', 6))
                     if error_code else str(error).startswith((
                         'database is locked', 'database table is locked',
                         'database schema is locked', 'database is busy')))
