@@ -1,20 +1,12 @@
 # Current fork feature and qualification status
 
-**[0.1.3 Beta](beta-0.1.3.md) is published for Nexus and Omega.** Matrix retains
-its 0.1.1 catalog and Piers is a forward-compatibility preview. Independent exact-0.1.3 checks passed published
-0.1.2 upgrade on Nexus 20.5 and integrated 0.1.2 upgrades on Omega 21.3/Piers RC2,
-including fresh guide execution, programme focus, preserved captured state and
-clean final stop/release. Piers remains forward smoke only; Matrix was not launched.
-The notes distinguish these supplied results from premerge feature evidence and
-isolated Index/Now/Next/Favorite checks, including the unproven direct Shortcut
-route and earlier unconfirmed Stops. Strict category scoping applies to title
-search (including subtitle/optional plot matching), not separate synopsis or
-programme-category search. This source role performs no native tests.
-#86 remains open for the reporter's ordinary title misses. Inherited typing/locale
-failures remain, not a clean full static gate.
-All dated records below retain their historical scope; their “current”,
-“unreleased” and next-work statements are not today's status. See also the
-[technical release history](release-history.md#013-beta-preparation--25-november-2026).
+**[0.1.4 Beta](beta-0.1.4.md) is available for Nexus and Omega.** Matrix retains
+its 0.1.1 catalog after a 19.5 foreground startup failure. Piers RC2 passed a
+limited upgrade and database smoke test and remains a preview.
+
+The dated records below describe their original checkpoints. For earlier
+compatibility and upgrade details, see the [0.1.3 notes](beta-0.1.3.md) and
+[technical release history](release-history.md).
 
 > Historical VPN-removal checkpoint (2026-11-21, then unreleased): legacy Zomboided VPN Manager integration
 > is intentionally removed. Historical VPN-preservation audit rows below remain

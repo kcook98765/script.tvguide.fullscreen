@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="script.tvguide.fullscreen" name="TV Guide Fullscreen"
-version="0.1.4~beta6"
+version="0.1.4"
 provider-name="primaeval">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -24,7 +24,7 @@ provider-name="primaeval">
         <source>https://github.com/kcook98765/script.tvguide.fullscreen</source>
         <website>https://github.com/kcook98765/script.tvguide.fullscreen</website>
         <email>primaeval</email>
-        <news>0.1.4~beta6 Beta candidate: Deterministic XMLTV overlap handling and rollback, literal channel search, improved programme title and subtitle matching, and visible mouse help in Default, Dark and CatBar.</news>
+        <news>0.1.4 Beta candidate: Deterministic XMLTV overlap handling and rollback, literal channel search, improved programme title and subtitle matching, and visible mouse help in Default, Dark and CatBar.</news>
         <assets>
             <icon>icon.png</icon>
             <fanart>fanart.jpg</fanart>
