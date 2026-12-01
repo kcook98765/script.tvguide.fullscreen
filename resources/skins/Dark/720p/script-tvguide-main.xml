@@ -1163,6 +1163,7 @@
 			</control>
 
 			<!--Mouse control group -->
+            <control type="label" id="4323"><width>1</width><height>1</height></control>
             <control type="label" id="4300">
                 <description>visibility marker for mouse control group</description>
                 <left>0</left>
@@ -1219,6 +1220,14 @@
                     <texturefocus>-</texturefocus>
                     <texturenofocus>-</texturenofocus>
                 </control>
+                <control type="group">
+                    <description>Mouse help for 4303</description>
+                    <left>440</left><top>10</top><width>60</width><height>30</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(4303)</visible>
+                    <control type="image"><width>60</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4303)</visible></control>
+                    <control type="image"><width>60</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4303)</visible></control>
+                    <control type="label"><width>60</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Page Up</label></control>
+                </control>
 				<control type="button" id="4304">
                     <description>Navigate down</description>
                     <left>500</left>
@@ -1234,6 +1243,14 @@
                     <texturefocus>-</texturefocus>
                     <texturenofocus>-</texturenofocus>
                 </control>
+				<control type="group">
+				    <description>Mouse help for 4304</description>
+				    <left>500</left><top>10</top><width>60</width><height>30</height>
+				    <visible>Control.IsVisible(4323) + Control.IsVisible(4304)</visible>
+				    <control type="image"><width>60</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4304)</visible></control>
+				    <control type="image"><width>60</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4304)</visible></control>
+				    <control type="label"><width>60</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Page Down</label></control>
+				</control>
 				<control type="button" id="4302">
                     <description>Navigate left</description>
                     <left>560</left>
@@ -1248,6 +1265,14 @@
                     <texturefocus>-</texturefocus>
                     <texturenofocus>-</texturenofocus>
                 </control>
+				<control type="group">
+				    <description>Mouse help for 4302</description>
+				    <left>560</left><top>10</top><width>60</width><height>30</height>
+				    <visible>Control.IsVisible(4323) + Control.IsVisible(4302)</visible>
+				    <control type="image"><width>60</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4302)</visible></control>
+				    <control type="image"><width>60</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4302)</visible></control>
+				    <control type="label"><width>60</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Earlier</label></control>
+				</control>
 				<control type="button" id="4301">
                     <description>Navigate to now</description>
                     <left>620</left>
@@ -1262,6 +1287,14 @@
                     <texturefocus>-</texturefocus>
                     <texturenofocus>-</texturenofocus>
                 </control>
+				<control type="group">
+				    <description>Mouse help for 4301</description>
+				    <left>620</left><top>10</top><width>60</width><height>30</height>
+				    <visible>Control.IsVisible(4323) + Control.IsVisible(4301)</visible>
+				    <control type="image"><width>60</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4301)</visible></control>
+				    <control type="image"><width>60</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4301)</visible></control>
+				    <control type="label"><width>60</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Now</label></control>
+				</control>
                 <control type="button" id="4305">
                     <description>Navigate right</description>
                     <left>680</left>
@@ -1276,6 +1309,22 @@
                     <align>center</align>
                     <texturefocus>-</texturefocus>
                     <texturenofocus>-</texturenofocus>
+                </control>
+                <control type="group">
+                    <description>Mouse help for 4305</description>
+                    <left>680</left><top>10</top><width>60</width><height>30</height>
+                    <visible>Control.IsVisible(4323) + Control.IsVisible(4305)</visible>
+                    <control type="image"><width>60</width><height>30</height><texture colordiffuse="6600A000">tvg-progress-mid.png</texture><visible>!Control.HasFocus(4305)</visible></control>
+                    <control type="image"><width>60</width><height>30</height><texture colordiffuse="A0B00000">tvg-progress-mid.png</texture><visible>Control.HasFocus(4305)</visible></control>
+                    <control type="label"><width>60</width><height>30</height><font>font13</font><textcolor>yellow</textcolor><align>center</align><aligny>center</aligny><label>Later</label></control>
+                </control>
+                <control type="button" id="4324">
+                    <description>Show or hide mouse help</description>
+                    <left>384</left><top>10</top><width>36</width><height>28</height>
+                    <label>?</label><font>font13</font><align>center</align><aligny>center</aligny>
+                    <textcolor>yellow</textcolor><focusedcolor>yellow</focusedcolor>
+                    <texturenofocus colordiffuse="6600A000">tvg-progress-mid.png</texturenofocus>
+                    <texturefocus colordiffuse="A0B00000">tvg-progress-mid.png</texturefocus>
                 </control>
                 <control type="button" id="4306" >
                     <description>Exit</description>
