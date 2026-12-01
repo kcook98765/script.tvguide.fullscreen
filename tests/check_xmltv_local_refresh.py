@@ -96,7 +96,7 @@ class LocalRefresh(unittest.TestCase):
     def database(self, filename=':memory:'):
         cls = extract('source.py', 'Database', self.env, {
             '_createTables', 'adapt_datetime', 'convert_datetime', '_isCacheExpired',
-            '_updateChannelAndProgramListCaches', '_updateChannelAndProgramListCachesLocked',
+            '_updateChannelAndProgramListCaches', '_updateChannelAndProgramListCachesLocked', '_normalizeXMLTVSchedule',
             'getEPGView', 'getQuickEPGView', '_getEPGView', '_getQuickEPGView', '_wasSettingsChanged'})
         cls.CHANNELS_PER_PAGE = 6
         sqlite3.register_adapter(datetime.datetime, cls.adapt_datetime)
@@ -691,6 +691,71 @@ class LocalRefresh(unittest.TestCase):
         os.utime(self.cache, ns=(stamp, stamp))
         self.reopen()
         self.assertEqual(self.cache.read_bytes(), feed('xmltv'))
+
+    def test_same_start_schedule_is_stable_and_redraws_do_not_reimport(self):
+        self.settings.update({'xmltv2.enabled': 'false', 'xmltv3.enabled': 'false'})
+        fixture = cache_tests.ROOT / 'tests/fixtures/xmltv-same-start.xml'
+        self.inputs[0].write_bytes(fixture.read_bytes())
+        self.reopen()
+        db = self.database()
+        db._getProgramList = Mock(return_value=[])
+        date = datetime.datetime(2026, 11, 20)
+        for index in range(3):
+            db._getEPGView(index, date, None, False, None)
+            self.assertFalse(db.updateFailed)
+        rows = db.conn.execute('SELECT title,start_date,end_date FROM programs ORDER BY start_date').fetchall()
+        real = self.rows()
+        expected_stop = next(start for _, title, start, _ in real if title == 'Out of input order')
+        self.assertEqual([row[0] for row in rows if row[0] != '-'],
+                         ['Long overlap', 'Out of input order', '?', 'After gap'])
+        self.assertEqual(next(row[2] for row in rows if row[0] == 'Long overlap'), expected_stop)
+        self.assertTrue(all(start < stop for _, start, stop in rows))
+        self.assertTrue(all(before[2] == after[1] for before, after in zip(rows, rows[1:])))
+        self.assertEqual(db.conn.execute("SELECT COUNT(*) FROM updates WHERE source='xmltv'").fetchone()[0], 1)
+
+    def test_bad_cache_is_attempted_once_on_redraw_and_recovers_after_change(self):
+        self.settings.update({'xmltv2.enabled': 'false', 'xmltv3.enabled': 'false'})
+        self.reopen()
+        db = self.database()
+        self.update(db)
+        initial = self.snapshot(db)
+        # A valid XML document whose programme cannot satisfy the channel FK.
+        self.inputs[0].write_bytes(feed('xmltv', True).replace(b'programme channel="xmltv"',
+                                                               b'programme channel="missing"'))
+        self.reopen()
+        db.source = self.source
+        db._getProgramList = Mock(return_value=['last known good'])
+        date = datetime.datetime(2026, 11, 21)
+        with patch.object(self.source, 'getDataFromExternal', wraps=self.source.getDataFromExternal) as parser:
+            for index in range(3):
+                self.assertEqual(db._getEPGView(index, date, None, False, None)[2], ['last known good'])
+                self.assertTrue(db.updateFailed)
+                self.assertFalse(db.updateInProgress)
+                self.assertEqual(self.snapshot(db), initial)
+            self.assertEqual(parser.call_count, 1)
+        self.inputs[0].write_bytes(feed('xmltv', True))
+        self.source.updateLocalFile('xmltv.xml', str(self.inputs[0]), self.addon)
+        db._getQuickEPGView(0, date, None, False, None)
+        self.assertFalse(db.updateFailed)
+        self.assertFalse(db.source.needReset)
+        self.assertEqual([row[0] for row in db.conn.execute(
+            "SELECT title FROM programs WHERE title NOT IN ('-', '?') ORDER BY start_date")], ['New', 'Added'])
+
+    def test_refresh_preserves_foreign_programme_referencing_an_xmltv_update(self):
+        db = self.database()
+        self.update(db)
+        conn = db.conn
+        update = conn.execute("SELECT id FROM updates WHERE source='xmltv'").fetchone()[0]
+        conn.execute('INSERT INTO sources(id) VALUES (?)', ['other'])
+        conn.execute('INSERT INTO channels(id, source) VALUES (?, ?)', ['other', 'other'])
+        conn.execute('INSERT INTO programs(channel,title,start_date,end_date,source,updates_id) VALUES (?, ?, ?, ?, ?, ?)',
+                     ['other', 'Foreign', datetime.datetime(2026, 11, 20), datetime.datetime(2026, 11, 21), 'other', update])
+        conn.commit()
+        self.inputs[0].write_bytes(feed('xmltv', True))
+        self.reopen()
+        self.update(db)
+        self.assertFalse(db.updateFailed)
+        self.assertEqual(conn.execute("SELECT title FROM programs WHERE source='other'").fetchone()[0], 'Foreign')
 
     def test_overlap_adjustment_collision_preserves_exact_other_provider_row(self):
         db = self.database()
